@@ -33,6 +33,7 @@ List<DailySales> last7DaysSales(
   final revenue = List<int>.filled(days, 0);
 
   for (final order in orders) {
+    if (order.isCancelled) continue;
     final created = order.createdAt?.toLocal();
     if (created == null) continue;
     final day = DateTime(created.year, created.month, created.day);
