@@ -18,6 +18,9 @@ dependencies:
   image_picker: ^1.1.2
   cupertino_icons: ^1.0.8
   shared_preferences: ^2.5.6
+  http: ^1.2.2
+  share_plus: ^10.1.4
+  url_launcher: ^6.3.1
   flutter_stripe: 14.1.0
   cloud_functions: ^5.6.2
   flutter_stripe_web: ^8.2.0
@@ -40,13 +43,13 @@ flutter_launcher_icons:
   android: true
   ios: false
   image_path: "assets/icons/icon.png"
-  adaptive_icon_background: "#1F3D2E"
+  adaptive_icon_background: "#0E7A57"
   adaptive_icon_foreground: "assets/icons/icon_foreground.png"
   web:
     generate: true
     image_path: "assets/icons/icon.png"
-    background_color: "#1F3D2E"
-    theme_color: "#1F3D2E"
+    background_color: "#0E7A57"
+    theme_color: "#0E7A57"
 
 flutter:
   uses-material-design: true
