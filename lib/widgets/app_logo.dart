@@ -34,7 +34,7 @@ class AppLogo extends StatelessWidget {
           const SizedBox(height: 14),
           Text(
             'ThriftMate',
-            style: GoogleFonts.fraunces(
+            style: GoogleFonts.plusJakartaSans(
               fontSize: 26,
               fontWeight: FontWeight.w600,
               color: wordmarkColor,

@@ -30,6 +30,10 @@ signature ideas:
 | Notifications | In-app bell with unread badge. New order, shipping/delivery updates, new offer, accepted/declined offer, chat replies and new reviews each create a notification that deep-links to the order or chat. |
 | Cart & checkout | In-memory cart (items are one-of-a-kind), add-to-cart from Browse/Discover/detail, per-seller delivery fee, shipping address, cash on delivery, and card payment through Stripe when a publishable key is supplied. |
 | Orders | One order per seller created in a transaction, items marked sold atomically, buyer tracking timeline (with the review CTA), seller shipping status. |
+| Order emails | The buyer gets an email when the order is placed and another when it is delivered (order number, items, totals, payment, shipping details) via EmailJS — no server or Blaze plan needed. |
+| Cancel & returns | The buyer can cancel while the order is pending, or request a return with a reason within 3 days of delivery. The seller sees returns in a dedicated tab and confirms receipt; cancelled orders are excluded from the sales chart. |
+| Trusted Seller | Sellers with an average rating of 4.0+ and at least 3 delivered orders get a "Trusted Seller" badge on their item pages. |
+| Sharing | Every item page has WhatsApp, Instagram and system share buttons that send the item name, price, size and seller handle. |
 | Profile | Buyer mode: orders / delivered / saved counts and saved closet. Seller mode adds listings / sold counts, rehoming count and shop tools. |
 | Seller tools | Seller mode shell (Shop / Listings / Chats / Profile), stats, **7-day sales chart**, average rating, pending orders, add/edit listings (up to 4 compressed photos stored as base64), orders received. |
 
@@ -38,7 +42,7 @@ signature ideas:
 ```bash
 flutter pub get
 flutter run -d chrome   # or an Android/iOS device
-flutter test            # 48 tests, no Firebase needed
+flutter test            # 60 tests, no Firebase needed
 flutter analyze
 
 # With card payments enabled (see "Card payments (Stripe)"):
@@ -73,12 +77,14 @@ lib/
   models/          item, user_profile, shop_order, chat, review,
                    app_notification
   services/        auth, item, order, cart, chat, saved, review,
-                   notification, payment_service + card_payment (Stripe)
+                   notification, email (EmailJS), payment_service +
+                   card_payment (Stripe)
   screens/         auth screens + shell + discover/browse/chats/thread +
                    detail, cart, checkout, orders, notifications,
                    seller screens
   theme/           app_theme.dart (palette, type, component themes)
-  utils/           format, validators, role_router, analytics
+  utils/           format, validators, role_router, analytics, trust,
+                   share_content
   widgets/         app_logo, bottom nav, product card, price tag,
                    thrift photo, offer sheet, status chip, auth inputs,
                    star rating, sales chart, notification bell
@@ -93,23 +99,23 @@ from Profile.
 
 ## Design system
 
-Warm "vintage editorial" look, defined in `lib/theme/app_theme.dart`.
+Fresh "modern marketplace" look, defined in `lib/theme/app_theme.dart`.
 
 | Token | Hex | Use |
 | --- | --- | --- |
-| canvas / background | `#FAF6EF` | app background |
-| ink / textDark | `#1C1B18` | primary text |
-| forest / primary | `#1F3D2E` | brand, buttons, prices |
-| forestDeep | `#14281E` | dark surfaces |
-| clay / darkAccent | `#B85C3A` | sell action, accents |
-| mustard | `#E3A857` | price stickers |
-| sage / secondary | `#879A7E` | soft accents |
-| line / border | `#E7DFD3` | borders, dividers |
-| sand / fill | `#F1E9DC` | image placeholders, chips |
-| muted / textMuted | `#8C867B` | secondary text |
+| canvas / background | `#F6F8F6` | app background |
+| ink / textDark | `#17211B` | primary text |
+| forest / primary | `#0E7A57` | brand, buttons, prices |
+| forestDeep | `#0A5A41` | dark surfaces |
+| clay / darkAccent | `#EF6C4D` | sell action, coral accents |
+| mustard | `#F3B04C` | warm highlights |
+| sage / secondary | `#7FA08E` | soft accents |
+| line / border | `#E2E8E2` | borders, dividers |
+| sand / fill | `#EDF2ED` | image placeholders, chips |
+| muted / textMuted | `#66736B` | secondary text |
 
-Type: **Fraunces** for headings (`.headlineMedium`, `.titleMedium`) and
-**DM Sans** for body/UI text, both through `google_fonts`.
+Type: **Plus Jakarta Sans** for headings (`.headlineMedium`, `.titleMedium`)
+and **DM Sans** for body/UI text, both through `google_fonts`.
 
 The palette keeps the legacy `AppColors` names as aliases, so every older
 screen picks up the new theme without rewriting its layout.
@@ -136,12 +142,15 @@ orders/{orderId}                       # one per seller per checkout
   buyerId, buyerName, buyerUsername
   sellerId, sellerName, sellerUsername
   lines: [{itemId, name, brand, size, price}]
-  subtotal, deliveryFee, status ('pending' | 'shipped' | 'delivered')
+  subtotal, deliveryFee
+  status: 'pending' | 'shipped' | 'delivered' | 'cancelled'
+        | 'return_requested' | 'returned'
   shipping: {name, phone, city, address}
   paymentMethod: 'cod' | 'card'
   paymentStatus: 'due' | 'paid'
   paymentIntentId (card orders only)
   createdAt / shippedAt / deliveredAt
+  cancelledAt / returnRequestedAt / returnedAt, returnReason
 
 reviews/{orderId}                      # one review per delivered order
   orderId, sellerId, buyerId, buyerName
@@ -191,7 +200,9 @@ unchanged:
 
 - signed-in users can read active items and increment `items.views`;
 - sellers can create/update/delete their own listings;
-- buyers create orders, both parties can read them, sellers update status;
+- buyers create orders, both parties can read them, sellers update status
+  (ship/deliver/confirm returns) and buyers can cancel a pending order or
+  request a return on a delivered order within 3 days;
 - users can update their own profile, including `savedItems`.
 
 ```js
@@ -233,8 +244,24 @@ service cloud.firestore {
             || resource.data.sellerId == request.auth.uid);
       allow create: if signedIn()
         && request.resource.data.buyerId == request.auth.uid;
+      // Sellers ship/deliver/confirm returns. Buyers may only cancel a
+      // pending order or request a return within 3 days of delivery.
       allow update: if signedIn()
-        && resource.data.sellerId == request.auth.uid;
+        && (resource.data.sellerId == request.auth.uid
+            || (resource.data.buyerId == request.auth.uid
+                && ((resource.data.status == 'pending'
+                     && request.resource.data.status == 'cancelled'
+                     && request.resource.data.diff(resource.data)
+                          .affectedKeys().hasOnly(['status', 'cancelledAt']))
+                    || (resource.data.status == 'delivered'
+                     && request.resource.data.status == 'return_requested'
+                     && request.time >= resource.data.deliveredAt
+                     && request.time <= resource.data.deliveredAt
+                          + duration.value(3, 'd')
+                     && request.resource.data.diff(resource.data)
+                          .affectedKeys()
+                          .hasOnly(['status', 'returnReason',
+                                    'returnRequestedAt'])))));
     }
 
     match /reviews/{orderId} {
@@ -384,18 +411,56 @@ deployed backend. On a physical Android device run
   create the order inside the Cloud Function (or from a payment webhook) so
   `paymentStatus` can only be set by the server.
 
+## Order emails (EmailJS)
+
+When a buyer places an order — and again when the seller marks it delivered —
+the app sends the buyer an email with the order number, items, totals,
+payment method and shipping details (Daraz-style confirmations). Emails go
+through [EmailJS](https://www.emailjs.com/) straight from the app, so no
+server, Cloud Function or Blaze plan is needed.
+
+The feature is **off until configured**; without the keys below the app simply
+skips sending (orders and notifications still work).
+
+**Setup (free tier):**
+
+1. Sign up at <https://dashboard.emailjs.com/sign-up> and verify your account.
+2. **Email Services → Add New Service** → connect the Gmail address you want
+   to send from, note the **Service ID**.
+3. **Email Templates → Create New Template**:
+   - To Email: `{{to_email}}`
+   - Subject: `{{subject}}`
+   - Body: use `{{order_number}}`, `{{buyer_name}}`, `{{items}}`,
+     `{{subtotal}}`, `{{delivery_fee}}`, `{{total}}`, `{{payment}}`,
+     `{{shipping_name}}`, `{{shipping_phone}}`, `{{shipping_address}}`,
+     `{{seller_name}}`, `{{date}}`.
+   - Note the **Template ID**.
+4. **Account → General** → copy the **Public Key**.
+5. Run the app with the three values (or add them to your local `.env`):
+
+```bash
+flutter run -d chrome \
+  --dart-define=EMAILJS_SERVICE_ID=service_xxx \
+  --dart-define=EMAILJS_TEMPLATE_ID=template_xxx \
+  --dart-define=EMAILJS_PUBLIC_KEY=your_public_key
+```
+
+An email failure never blocks checkout — `EmailService` swallows errors, so
+the order flow stays intact even if EmailJS is down.
+
 ## Tests
 
-`test/widget_test.dart` contains 46 pure unit tests (no Firebase required) for
-money/number formatting, date formatting, per-seller delivery fees, cart
+The suite has **60 tests** and needs no Firebase connection.
+`test/widget_test.dart` covers formatting, per-seller delivery fees, cart
 behaviour, platform fees, order helpers, payment labels, PKR→USD conversion,
 chat flags, browse/discover filters, browse filter/sort helpers, seller
-rating averages, the 7-day analytics grouping and the validators used by the
-auth screens.
+rating averages, the 7-day analytics grouping and auth validators.
 
 `test/browse_ui_test.dart` pumps the real Browse screen (no Firebase) and
 checks that the filter sheet narrows the grid by size and that price sorting
-reorders the results.
+reorders the results. `test/marketplace_features_test.dart` covers Trusted
+Seller thresholds, share text, the cancel/return rules and the fact that
+cancelled orders are excluded from sales analytics.
 
 ## Notes
 
@@ -413,3 +478,7 @@ reorders the results.
   and a buyer cannot review the same order twice.
 - The 7-day chart uses order subtotals (delivery fees excluded) and is drawn
   with a `CustomPainter` — no charting package added.
+- A buyer can cancel a pending order or request a return within 3 days of
+  delivery. Cancelled items stay marked sold and the seller uses **Relist** in
+  My Listings; a seller-confirmed return puts them back on sale automatically.
+  This keeps the existing "only the seller can edit their items" Firestore rule.

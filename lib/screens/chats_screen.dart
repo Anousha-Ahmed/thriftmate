@@ -108,7 +108,7 @@ class ChatsScreen extends StatelessWidget {
               alignment: Alignment.center,
               child: Text(
                 initial,
-                style: GoogleFonts.fraunces(
+                style: GoogleFonts.plusJakartaSans(
                   fontSize: 20,
                   fontWeight: FontWeight.w600,
                   color: AppColors.forest,

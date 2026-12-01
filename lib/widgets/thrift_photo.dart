@@ -41,7 +41,7 @@ class ThriftPhoto extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [AppColors.sand, Color(0xFFE9DFCF)],
+          colors: [AppColors.sand, Color(0xFFE1EAE3)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),

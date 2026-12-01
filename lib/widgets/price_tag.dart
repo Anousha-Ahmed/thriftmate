@@ -28,7 +28,7 @@ class PriceTag extends StatelessWidget {
       angle: angle,
       child: CustomPaint(
         painter: _DashedTicketPainter(
-          color: AppColors.ink.withValues(alpha: 0.55),
+          color: AppColors.forest.withValues(alpha: 0.45),
           radius: 10,
           dash: 4,
           gap: 3,
@@ -39,7 +39,7 @@ class PriceTag extends StatelessWidget {
             vertical: small ? 6 : 10,
           ),
           decoration: BoxDecoration(
-            color: AppColors.mustard,
+            color: const Color(0xFFE8F4EE),
             borderRadius: BorderRadius.circular(10),
           ),
           child: Column(
@@ -53,16 +53,16 @@ class PriceTag extends StatelessWidget {
                     fontSize: small ? 7.5 : 8.5,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 1.6,
-                    color: AppColors.ink.withValues(alpha: 0.65),
+                    color: AppColors.forest.withValues(alpha: 0.6),
                   ),
                 ),
               Text(
                 price,
-                style: GoogleFonts.fraunces(
+                style: GoogleFonts.plusJakartaSans(
                   fontSize: fontSize,
                   fontWeight: FontWeight.w700,
                   height: 1.05,
-                  color: AppColors.ink,
+                  color: AppColors.forestDeep,
                   letterSpacing: -0.3,
                 ),
               ),

@@ -95,9 +95,9 @@ class _SplashScreenState extends State<SplashScreen> {
             center: Alignment(0, -0.35),
             radius: 1.35,
             colors: [
-              Color(0xFF2C5140),
+              Color(0xFF12946A),
               AppColors.forest,
-              Color(0xFF14261C),
+              Color(0xFF06301F),
             ],
           ),
         ),
