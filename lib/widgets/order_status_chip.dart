@@ -11,6 +11,12 @@ class OrderStatusChip extends StatelessWidget {
         return const Color(0xFF3B7DA8);
       case 'delivered':
         return const Color(0xFF2E9E5B);
+      case 'cancelled':
+        return const Color(0xFFC0392B);
+      case 'return_requested':
+        return const Color(0xFFB7791F);
+      case 'returned':
+        return const Color(0xFF6B7280);
       default:
         return const Color(0xFFB7791F);
     }
@@ -22,6 +28,12 @@ class OrderStatusChip extends StatelessWidget {
         return 'Shipped';
       case 'delivered':
         return 'Delivered';
+      case 'cancelled':
+        return 'Cancelled';
+      case 'return_requested':
+        return 'Return requested';
+      case 'returned':
+        return 'Returned';
       default:
         return 'Pending';
     }

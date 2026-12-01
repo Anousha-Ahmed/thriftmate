@@ -1,22 +1,28 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/item.dart';
 import '../models/review.dart';
+import '../models/shop_order.dart';
 import '../models/user_profile.dart';
 import '../services/auth_service.dart';
 import '../services/cart_service.dart';
 import '../services/chat_service.dart';
 import '../services/item_service.dart';
 import '../services/notification_service.dart';
+import '../services/order_service.dart';
 import '../services/review_service.dart';
 import '../services/saved_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
+import '../utils/share_content.dart';
+import '../utils/trust.dart';
 import '../widgets/offer_sheet.dart';
 import '../widgets/price_tag.dart';
 import '../widgets/star_rating.dart';
@@ -85,12 +91,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   void _watchSaved() {
     final uid = AuthService.instance.currentUser?.uid;
     if (uid == null) return;
-    _savedSub = SavedService.instance.watch(uid).listen(
-      (ids) {
-        if (mounted) setState(() => _saved = ids.contains(_item.id));
-      },
-      onError: (_) {},
-    );
+    _savedSub = SavedService.instance.watch(uid).listen((ids) {
+      if (mounted) setState(() => _saved = ids.contains(_item.id));
+    }, onError: (_) {});
   }
 
   void _showMessage(String message) {
@@ -152,15 +155,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         amount: draft.amount,
         note: draft.note,
       );
-      unawaited(NotificationService.instance.push(
-        userId: _item.sellerId,
-        type: 'offer',
-        title: 'New offer',
-        body:
-            '${buyer.name} offered ${formatPrice(draft.amount)} for ${_item.name}',
-        chatId: chatId,
-        itemId: _item.id,
-      ));
+      unawaited(
+        NotificationService.instance.push(
+          userId: _item.sellerId,
+          type: 'offer',
+          title: 'New offer',
+          body:
+              '${buyer.name} offered ${formatPrice(draft.amount)} for ${_item.name}',
+          chatId: chatId,
+          itemId: _item.id,
+        ),
+      );
       final thread = await ChatService.instance.getThread(chatId);
       if (!mounted) return;
       if (thread == null) {
@@ -338,6 +343,94 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     );
   }
 
+  Future<void> _shareWhatsApp() async {
+    final url = Uri.parse(
+      'https://wa.me/?text=${Uri.encodeComponent(itemShareMessage(_item))}',
+    );
+    try {
+      final ok = await launchUrl(url, mode: LaunchMode.externalApplication);
+      if (!ok && mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(content: Text('Could not open WhatsApp.')),
+          );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Could not open WhatsApp.')),
+        );
+    }
+  }
+
+  Future<void> _shareInstagram() async {
+    final message = itemShareMessage(_item);
+    try {
+      await Clipboard.setData(ClipboardData(text: message));
+      final ok = await launchUrl(
+        Uri.parse('https://www.instagram.com/'),
+        mode: LaunchMode.externalApplication,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(ok
+                ? 'Item details copied. Paste them in Instagram.'
+                : 'Item details copied, but Instagram could not be opened.'),
+          ),
+        );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Could not open Instagram.')),
+        );
+    }
+  }
+
+  Future<void> _shareMore() async {
+    try {
+      await Share.share(itemShareMessage(_item));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Could not open the share sheet.')),
+        );
+    }
+  }
+
+  Widget _shareRow(BuildContext context) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        OutlinedButton.icon(
+          onPressed: _shareWhatsApp,
+          icon: const Icon(Icons.chat_rounded, size: 17),
+          label: const Text('WhatsApp'),
+        ),
+        OutlinedButton.icon(
+          onPressed: _shareInstagram,
+          icon: const Icon(Icons.camera_alt_outlined, size: 17),
+          label: const Text('Instagram'),
+        ),
+        OutlinedButton.icon(
+          onPressed: _shareMore,
+          icon: const Icon(Icons.ios_share_rounded, size: 17),
+          label: const Text('More'),
+        ),
+      ],
+    );
+  }
+
   Widget _content(BuildContext context) {
     return Container(
       decoration: const BoxDecoration(
@@ -362,8 +455,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 ),
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.sand,
                   borderRadius: BorderRadius.circular(20),
@@ -382,6 +477,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           ),
           const SizedBox(height: 6),
           Text(_item.name, style: Theme.of(context).textTheme.headlineLarge),
+          const SizedBox(height: 10),
+          _shareRow(context),
           const SizedBox(height: 14),
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -422,19 +519,30 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             stream: ReviewService.instance.sellerReviews(_item.sellerId),
             builder: (context, snap) {
               final reviews = snap.data ?? const <Review>[];
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _sellerCard(
-                    average: averageRating(reviews),
-                    reviewCount: reviews.length,
-                  ),
-                  const SizedBox(height: 20),
-                  Text('Reviews from buyers',
-                      style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: 10),
-                  _reviews(reviews),
-                ],
+              return StreamBuilder<List<ShopOrder>>(
+                stream: OrderService.instance.sellerOrders(_item.sellerId),
+                builder: (context, ordersSnap) {
+                  final delivered = (ordersSnap.data ?? const <ShopOrder>[])
+                      .where((o) => o.isDelivered)
+                      .length;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _sellerCard(
+                        average: averageRating(reviews),
+                        reviewCount: reviews.length,
+                        deliveredOrders: delivered,
+                      ),
+                      const SizedBox(height: 20),
+                      Text(
+                        'Reviews from buyers',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 10),
+                      _reviews(reviews),
+                    ],
+                  );
+                },
               );
             },
           ),
@@ -470,20 +578,24 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(l1.toUpperCase(),
-                  style: GoogleFonts.dmSans(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.4,
-                    color: AppColors.muted,
-                  )),
+              Text(
+                l1.toUpperCase(),
+                style: GoogleFonts.dmSans(
+                  fontSize: 9,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.4,
+                  color: AppColors.muted,
+                ),
+              ),
               const SizedBox(height: 2),
-              Text(v1.isEmpty ? '—' : v1,
-                  style: GoogleFonts.dmSans(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.ink,
-                  )),
+              Text(
+                v1.isEmpty ? '—' : v1,
+                style: GoogleFonts.dmSans(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.ink,
+                ),
+              ),
             ],
           ),
         ),
@@ -491,20 +603,24 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(l2.toUpperCase(),
-                  style: GoogleFonts.dmSans(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.4,
-                    color: AppColors.muted,
-                  )),
+              Text(
+                l2.toUpperCase(),
+                style: GoogleFonts.dmSans(
+                  fontSize: 9,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.4,
+                  color: AppColors.muted,
+                ),
+              ),
               const SizedBox(height: 2),
-              Text(v2.isEmpty ? '—' : v2,
-                  style: GoogleFonts.dmSans(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.ink,
-                  )),
+              Text(
+                v2.isEmpty ? '—' : v2,
+                style: GoogleFonts.dmSans(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.ink,
+                ),
+              ),
             ],
           ),
         ),
@@ -512,9 +628,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     );
   }
 
-  Widget _sellerCard({required double average, required int reviewCount}) {
+  Widget _sellerCard({
+    required double average,
+    required int reviewCount,
+    required int deliveredOrders,
+  }) {
     final name = _item.sellerName.isEmpty ? 'Seller' : _item.sellerName;
     final initial = name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
+    final trusted = isTrustedSeller(average, deliveredOrders);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -534,7 +655,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             alignment: Alignment.center,
             child: Text(
               initial,
-              style: GoogleFonts.fraunces(
+              style: GoogleFonts.plusJakartaSans(
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
                 color: AppColors.forest,
@@ -564,6 +685,37 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     ),
                   ),
                 const SizedBox(height: 4),
+                if (trusted)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.forest.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.verified_rounded,
+                          size: 13,
+                          color: AppColors.forest,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Trusted Seller',
+                          style: GoogleFonts.dmSans(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.forest,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 if (reviewCount > 0)
                   Row(
                     children: [
@@ -621,8 +773,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         ),
         child: Row(
           children: [
-            const Icon(Icons.star_border_rounded,
-                size: 22, color: AppColors.muted),
+            const Icon(
+              Icons.star_border_rounded,
+              size: 22,
+              color: AppColors.muted,
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -723,10 +878,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         border: Border(top: BorderSide(color: AppColors.line)),
       ),
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-      child: SafeArea(
-        top: false,
-        child: _actions(),
-      ),
+      child: SafeArea(top: false, child: _actions()),
     );
   }
 
@@ -760,8 +912,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           color: AppColors.sand,
           borderRadius: BorderRadius.circular(14),
         ),
-        child: const Text('This piece has been sold',
-            style: TextStyle(fontWeight: FontWeight.w600)),
+        child: const Text(
+          'This piece has been sold',
+          style: TextStyle(fontWeight: FontWeight.w600),
+        ),
       );
     }
 
@@ -822,8 +976,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       borderRadius: BorderRadius.circular(16),
                     ),
                   ),
-                  onPressed:
-                      inCart ? () => _open(const CartScreen()) : _addToCart,
+                  onPressed: inCart
+                      ? () => _open(const CartScreen())
+                      : _addToCart,
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [

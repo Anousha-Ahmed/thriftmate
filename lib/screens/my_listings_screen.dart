@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../models/item.dart';
 import '../services/auth_service.dart';
 import '../services/item_service.dart';
@@ -75,6 +76,23 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
     }
   }
 
+  Future<void> _relist(Item item) async {
+    final ok = await _confirm(
+      'Put back on sale?',
+      '"${item.name}" will move back to Active and buyers can order it again.',
+      'Relist',
+    );
+    if (!ok) return;
+    try {
+      await ItemService.instance.relist(item.id);
+      _showMessage('Listing is back on sale');
+    } on ItemException catch (e) {
+      _showMessage(e.message);
+    } catch (_) {
+      _showMessage('Could not relist the item');
+    }
+  }
+
   Future<void> _delete(Item item) async {
     final ok = await _confirm(
       'Delete listing?',
@@ -85,21 +103,21 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
     try {
       await ItemService.instance.deleteItem(item.id);
       _showMessage('Listing deleted');
+    } on ItemException catch (e) {
+      _showMessage(e.message);
     } catch (_) {
       _showMessage('Could not delete the item');
     }
   }
 
   void _edit(Item item) {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => AddEditItemScreen(item: item)),
-    );
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => AddEditItemScreen(item: item)));
   }
 
   void _addNew() {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const AddEditItemScreen()),
-    );
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const AddEditItemScreen()));
   }
 
   Widget _empty(String title, String subtitle) {
@@ -109,14 +127,19 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.inventory_2_outlined,
-                size: 44, color: AppColors.secondary),
+            const Icon(
+              Icons.inventory_2_outlined,
+              size: 44,
+              color: AppColors.secondary,
+            ),
             const SizedBox(height: 12),
             Text(title, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 6),
-            Text(subtitle,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
           ],
         ),
       ),
@@ -145,48 +168,74 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                         width: 78,
                         height: 78,
                         color: AppColors.background,
-                        child: const Icon(Icons.checkroom_rounded,
-                            color: AppColors.secondary),
+                        child: const Icon(
+                          Icons.checkroom_rounded,
+                          color: AppColors.secondary,
+                        ),
                       )
-                    : Image.memory(item.coverBytes!,
-                        width: 78, height: 78, fit: BoxFit.cover),
+                    : Image.memory(
+                        item.coverBytes!,
+                        width: 78,
+                        height: 78,
+                        fit: BoxFit.cover,
+                      ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(item.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w600, fontSize: 14.5)),
+                    Text(
+                      item.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14.5,
+                      ),
+                    ),
                     const SizedBox(height: 2),
-                    Text('${item.brand} · Size ${item.size} · ${item.condition}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 12, color: AppColors.textMuted)),
+                    Text(
+                      '${item.brand} · Size ${item.size} · ${item.condition}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
                     const SizedBox(height: 4),
-                    Text(formatPrice(item.price),
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 15,
-                            color: AppColors.darkAccent)),
+                    Text(
+                      formatPrice(item.price),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                        color: AppColors.darkAccent,
+                      ),
+                    ),
                     Text(
                       'You earn ${formatPrice(item.sellerEarnings)} after $percent% fee',
                       style: const TextStyle(
-                          fontSize: 11.5, color: AppColors.textMuted),
+                        fontSize: 11.5,
+                        color: AppColors.textMuted,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        const Icon(Icons.visibility_outlined,
-                            size: 14, color: AppColors.textMuted),
+                        const Icon(
+                          Icons.visibility_outlined,
+                          size: 14,
+                          color: AppColors.textMuted,
+                        ),
                         const SizedBox(width: 4),
-                        Text('${item.views} views',
-                            style: const TextStyle(
-                                fontSize: 11.5, color: AppColors.textMuted)),
+                        Text(
+                          '${item.views} views',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
                       ],
                     ),
                   ],
@@ -210,6 +259,12 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                   label: const Text('Sold'),
                 ),
               ],
+              if (item.isSold)
+                TextButton.icon(
+                  onPressed: () => _relist(item),
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text('Relist'),
+                ),
               TextButton.icon(
                 onPressed: () => _delete(item),
                 icon: const Icon(Icons.delete_outline, size: 18),
@@ -227,8 +282,10 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
     if (items.isEmpty) {
       return sold
           ? _empty('Nothing sold yet', 'Items you mark as sold will show here.')
-          : _empty('No active listings',
-              'Tap "Add item" to post your first thrift find.');
+          : _empty(
+              'No active listings',
+              'Tap "Add item" to post your first thrift find.',
+            );
     }
     return ListView.builder(
       padding: EdgeInsets.fromLTRB(20, 16, 20, widget.embedded ? 100 : 96),
@@ -246,10 +303,14 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Your rack',
-                    style: Theme.of(context).textTheme.bodyMedium),
-                Text('My listings',
-                    style: Theme.of(context).textTheme.headlineLarge),
+                Text(
+                  'Your rack',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                Text(
+                  'My listings',
+                  style: Theme.of(context).textTheme.headlineLarge,
+                ),
               ],
             ),
           ),
@@ -281,17 +342,16 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
     AsyncSnapshot<List<Item>> snap,
   ) {
     if (snap.hasError) {
-      return _empty('Could not load listings',
-          'Check your internet connection and try again.');
+      return _empty(
+        'Could not load listings',
+        'Check your internet connection and try again.',
+      );
     }
     if (!snap.hasData) {
       return const Center(child: CircularProgressIndicator());
     }
     return TabBarView(
-      children: [
-        _list(active, sold: false),
-        _list(sold, sold: true),
-      ],
+      children: [_list(active, sold: false), _list(sold, sold: true)],
     );
   }
 

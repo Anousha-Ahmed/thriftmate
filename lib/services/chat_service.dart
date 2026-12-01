@@ -100,8 +100,12 @@ class ChatService {
     required String chatId,
     required Item item,
     required UserProfile buyer,
-  }) {
-    return _chats.doc(chatId).set({
+  }) async {
+    final ref = _chats.doc(chatId);
+    // Create once only: a later open must not overwrite the item snapshot or
+    // the agreed price with a stale client-side copy.
+    if ((await ref.get()).exists) return;
+    await ref.set({
       'itemId': item.id,
       'itemName': item.name,
       'itemBrand': item.brand,
@@ -115,7 +119,7 @@ class ChatService {
       'sellerUsername': item.sellerUsername,
       'participants': [buyer.uid, item.sellerId],
       'createdAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    });
   }
 
   Future<void> sendOffer({
@@ -169,15 +173,30 @@ class ChatService {
     required bool accept,
     required String responderId,
   }) async {
-    await _messages(chatId).doc(messageId).update({
-      'status': accept ? 'accepted' : 'declined',
-    });
-    await _chats.doc(chatId).update({
-      if (accept) 'acceptedAmount': amount,
-      'lastMessage':
-          accept ? 'Offer accepted · ${formatPrice(amount)}' : 'Offer declined',
-      'lastSenderId': responderId,
-      'lastAt': FieldValue.serverTimestamp(),
+    await _db.runTransaction((tx) async {
+      final msgRef = _messages(chatId).doc(messageId);
+      final chatRef = _chats.doc(chatId);
+      final msgSnap = await tx.get(msgRef);
+      final chatSnap = await tx.get(chatRef);
+      if (!msgSnap.exists || !chatSnap.exists) {
+        throw const ChatException('This offer no longer exists.');
+      }
+      final data = msgSnap.data()!;
+      if (data['status'] != 'pending') {
+        throw const ChatException('This offer has already been answered.');
+      }
+      if (data['senderId'] == responderId) {
+        throw const ChatException('You cannot answer your own offer.');
+      }
+      tx.update(msgRef, {'status': accept ? 'accepted' : 'declined'});
+      tx.update(chatRef, {
+        if (accept) 'acceptedAmount': amount,
+        'lastMessage': accept
+            ? 'Offer accepted · ${formatPrice(amount)}'
+            : 'Offer declined',
+        'lastSenderId': responderId,
+        'lastAt': FieldValue.serverTimestamp(),
+      });
     });
   }
 

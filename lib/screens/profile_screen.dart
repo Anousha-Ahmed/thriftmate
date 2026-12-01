@@ -5,6 +5,7 @@ import '../models/item.dart';
 import '../models/shop_order.dart';
 import '../models/user_profile.dart';
 import '../services/auth_service.dart';
+import '../services/cart_service.dart';
 import '../services/item_service.dart';
 import '../services/order_service.dart';
 import '../services/saved_service.dart';
@@ -133,6 +134,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (confirmed != true) return;
 
     await AuthService.instance.signOut();
+    // The cart belongs to the signed-out account; don't leak it to the next.
+    CartService.instance.clear();
     if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
@@ -255,7 +258,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           alignment: Alignment.center,
           child: Text(
             initial,
-            style: GoogleFonts.fraunces(
+            style: GoogleFonts.plusJakartaSans(
               fontSize: 28,
               fontWeight: FontWeight.w600,
               color: AppColors.forest,
@@ -343,7 +346,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         children: [
           Text(
             value,
-            style: GoogleFonts.fraunces(
+            style: GoogleFonts.plusJakartaSans(
               fontSize: 24,
               fontWeight: FontWeight.w700,
               color: AppColors.ink,
@@ -392,7 +395,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             rehomed > 0
                 ? '$rehomed ${rehomed == 1 ? 'piece' : 'pieces'} rehomed'
                 : 'Your thrift story starts here',
-            style: GoogleFonts.fraunces(
+            style: GoogleFonts.plusJakartaSans(
               fontSize: rehomed > 0 ? 27 : 23,
               fontWeight: FontWeight.w600,
               color: Colors.white,
@@ -465,7 +468,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   '~$value',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.fraunces(
+                  style: GoogleFonts.plusJakartaSans(
                     fontSize: 17,
                     fontWeight: FontWeight.w600,
                     color: Colors.white,

@@ -7,7 +7,7 @@ import '../utils/format.dart';
 import '../widgets/order_status_chip.dart';
 import 'order_tracking_screen.dart';
 
-/// The buyer's orders, split into Pending / Shipped / Delivered.
+/// The buyer's orders, split into Pending / Shipped / Delivered / Closed.
 class MyOrdersScreen extends StatefulWidget {
   const MyOrdersScreen({super.key});
 
@@ -125,9 +125,12 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
         final pending = all.where((o) => o.status == 'pending').toList();
         final shipped = all.where((o) => o.status == 'shipped').toList();
         final delivered = all.where((o) => o.status == 'delivered').toList();
+        final closed = all
+            .where((o) => o.isCancelled || o.isReturned || o.isReturnRequested)
+            .toList();
 
         return DefaultTabController(
-          length: 3,
+          length: 4,
           child: Scaffold(
             backgroundColor: AppColors.background,
             appBar: AppBar(
@@ -140,6 +143,7 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                   Tab(text: 'Pending (${pending.length})'),
                   Tab(text: 'Shipped (${shipped.length})'),
                   Tab(text: 'Delivered (${delivered.length})'),
+                  Tab(text: 'Closed (${closed.length})'),
                 ],
               ),
             ),
@@ -153,6 +157,7 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                           _list(pending, 'No pending orders'),
                           _list(shipped, 'No shipped orders'),
                           _list(delivered, 'No delivered orders'),
+                          _list(closed, 'No cancelled or returned orders'),
                         ],
                       ),
           ),

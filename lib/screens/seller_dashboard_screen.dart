@@ -87,7 +87,9 @@ class _SellerDashboardScreenState extends State<SellerDashboardScreen> {
             final active = items.where((i) => !i.isSold).toList();
             final sold = items.where((i) => i.isSold).toList();
             final pending = orders.where((o) => o.status == 'pending').length;
-            final earned = sold.fold<int>(0, (s, i) => s + i.sellerEarnings);
+            final earned = orders
+                .where((o) => o.status == 'delivered')
+                .fold<int>(0, (s, o) => s + o.sellerEarnings);
 
             return ListView(
               padding: EdgeInsets.fromLTRB(
@@ -327,7 +329,7 @@ class _SellerDashboardScreenState extends State<SellerDashboardScreen> {
             value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.fraunces(
+            style: GoogleFonts.plusJakartaSans(
               fontSize: 22,
               fontWeight: FontWeight.w700,
               color: AppColors.ink,

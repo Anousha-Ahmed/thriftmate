@@ -52,6 +52,7 @@ class _SignupScreenState extends State<SignupScreen> {
   }
 
   Future<void> _handleSignup() async {
+    if (_isLoading) return;
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
@@ -64,8 +65,11 @@ class _SignupScreenState extends State<SignupScreen> {
         role: _selectedRole.value,
       );
       // Account is created and signed in; sign out so the user logs in
-      // themselves from the Login screen.
-      await AuthService.instance.signOut();
+      // themselves from the Login screen. A sign-out hiccup must not turn a
+      // successful signup into an error message.
+      try {
+        await AuthService.instance.signOut();
+      } catch (_) {}
       if (!mounted) return;
       _showMessage('Account created! Please log in.');
       Navigator.of(context).pop();

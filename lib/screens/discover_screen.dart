@@ -102,6 +102,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       );
 
   void _onFlyTick() {
+    if (!mounted) return;
     final width = MediaQuery.of(context).size.width;
     setState(() {
       _drag = Offset(
@@ -754,7 +755,7 @@ class _SwipeCard extends StatelessWidget {
                         item.name,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.fraunces(
+                        style: GoogleFonts.plusJakartaSans(
                           fontSize: 28,
                           fontWeight: FontWeight.w600,
                           height: 1.1,

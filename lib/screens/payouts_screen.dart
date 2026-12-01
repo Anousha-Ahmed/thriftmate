@@ -52,10 +52,14 @@ class _PayoutsScreenState extends State<PayoutsScreen> {
             }
 
             final orders = snap.data!;
+            // Cancelled / returned orders never pay out, so they are left out
+            // of both the ready and the pending totals.
+            final activeOrders =
+                orders.where((o) => !o.isCancelled && !o.isReturned).toList();
             final delivered =
-                orders.where((o) => o.status == 'delivered').toList();
+                activeOrders.where((o) => o.status == 'delivered').toList();
             final inProgress =
-                orders.where((o) => o.status != 'delivered').toList();
+                activeOrders.where((o) => o.status != 'delivered').toList();
 
             final ready =
                 delivered.fold<int>(0, (s, o) => s + o.sellerEarnings);
@@ -133,7 +137,7 @@ class _PayoutsScreenState extends State<PayoutsScreen> {
           const SizedBox(height: 8),
           Text(
             formatPrice(ready),
-            style: GoogleFonts.fraunces(
+            style: GoogleFonts.plusJakartaSans(
               fontSize: 30,
               fontWeight: FontWeight.w600,
               color: Colors.white,
@@ -169,7 +173,7 @@ class _PayoutsScreenState extends State<PayoutsScreen> {
         children: [
           Text(
             value,
-            style: GoogleFonts.fraunces(
+            style: GoogleFonts.plusJakartaSans(
               fontSize: 19,
               fontWeight: FontWeight.w600,
               color: AppColors.textDark,

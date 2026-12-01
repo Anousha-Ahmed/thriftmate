@@ -165,6 +165,8 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
         chatId: thread.id,
         itemId: thread.itemId,
       ));
+    } on ChatException catch (e) {
+      _showMessage(e.message);
     } catch (_) {
       _showMessage('Could not update the offer. Try again.');
     } finally {
@@ -525,7 +527,7 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
                 children: [
                   Text(
                     formatPrice(message.amount ?? 0),
-                    style: GoogleFonts.fraunces(
+                    style: GoogleFonts.plusJakartaSans(
                       fontSize: 24,
                       fontWeight: FontWeight.w700,
                       color: AppColors.ink,

@@ -191,7 +191,10 @@ class AuthService {
 
   /// Switches the account between buyer and seller mode.
   Future<void> setRole(String uid, String role) async {
-    await _db.collection('users').doc(uid).update({'role': role});
+    await _db
+        .collection('users')
+        .doc(uid)
+        .set({'role': role}, SetOptions(merge: true));
   }
 
   Future<UserProfile?> getProfile(String uid) async {

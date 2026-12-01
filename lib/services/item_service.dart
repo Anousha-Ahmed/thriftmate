@@ -1,6 +1,15 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+
 import '../models/item.dart';
 import '../models/user_profile.dart';
+
+class ItemException implements Exception {
+  const ItemException(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
+}
 
 /// All Firestore access for listings (collection: items).
 ///
@@ -94,9 +103,48 @@ class ItemService {
 
   Future<void> markSold(String id) => _items.doc(id).update({'status': 'sold'});
 
+  /// True when [itemId] appears in an order that is still in flight
+  /// (pending, shipped or awaiting a return pickup).
+  Future<bool> _inOpenOrder(String itemId, Object? sellerId) async {
+    if (sellerId is! String || sellerId.isEmpty) return false;
+    final snap = await _db
+        .collection('orders')
+        .where('sellerId', isEqualTo: sellerId)
+        .get();
+    return snap.docs.any((doc) {
+      final data = doc.data();
+      final status = data['status'];
+      if (status != 'pending' &&
+          status != 'shipped' &&
+          status != 'return_requested') {
+        return false;
+      }
+      final lines = (data['lines'] as List?) ?? const [];
+      return lines.any((l) => l is Map && l['itemId'] == itemId);
+    });
+  }
+
+  Future<void> relist(String id) async {
+    final doc = await _items.doc(id).get();
+    if (await _inOpenOrder(id, doc.data()?['sellerId'])) {
+      throw const ItemException(
+        'This item is part of an open order. Relist it only after the order is cancelled or returned.',
+      );
+    }
+    await _items.doc(id).update({'status': 'active'});
+  }
+
   /// Counts a view when a buyer opens an item.
   Future<void> incrementViews(String id) =>
       _items.doc(id).update({'views': FieldValue.increment(1)});
 
-  Future<void> deleteItem(String id) => _items.doc(id).delete();
+  Future<void> deleteItem(String id) async {
+    final doc = await _items.doc(id).get();
+    if (await _inOpenOrder(id, doc.data()?['sellerId'])) {
+      throw const ItemException(
+        'This item is part of an open order and cannot be deleted.',
+      );
+    }
+    await _items.doc(id).delete();
+  }
 }
