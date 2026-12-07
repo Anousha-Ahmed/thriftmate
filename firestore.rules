@@ -1,0 +1,136 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+
+    function chatParticipants(chatId) {
+      return get(/databases/$(database)/documents/chats/$(chatId))
+        .data.participants;
+    }
+
+    // ---------- items ----------
+    match /items/{itemId} {
+      allow read: if true;
+
+      allow create: if signedIn()
+        && request.resource.data.sellerId == request.auth.uid;
+
+      allow update: if signedIn() && (
+        // seller edits their own listing
+        resource.data.sellerId == request.auth.uid
+        // anyone signed in can bump the view counter
+        || request.resource.data.diff(resource.data)
+             .affectedKeys().hasOnly(['views'])
+        // buyer checkout marks an active item as sold (order transaction)
+        || (resource.data.status == 'active'
+            && request.resource.data.status == 'sold'
+            && request.resource.data.diff(resource.data)
+                 .affectedKeys().hasOnly(['status']))
+      );
+
+      allow delete: if signedIn()
+        && resource.data.sellerId == request.auth.uid;
+    }
+
+    // ---------- users ----------
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == uid;
+    }
+
+    // ---------- usernames ----------
+    match /usernames/{username} {
+      allow read: if true;
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid;
+      allow delete: if signedIn()
+        && resource.data.uid == request.auth.uid;
+    }
+
+    // ---------- orders ----------
+    match /orders/{orderId} {
+      allow read: if signedIn()
+        && (resource.data.buyerId == request.auth.uid
+            || resource.data.sellerId == request.auth.uid);
+
+      allow create: if signedIn()
+        && request.resource.data.buyerId == request.auth.uid
+        && request.resource.data.sellerId != request.auth.uid
+        && request.resource.data.status == 'pending';
+
+      // Sellers ship/deliver/confirm returns. Buyers may only cancel a
+      // pending order, or request a return within 3 days of delivery.
+      allow update: if signedIn()
+        && (resource.data.sellerId == request.auth.uid
+            || (resource.data.buyerId == request.auth.uid
+                && ((resource.data.status == 'pending'
+                     && request.resource.data.status == 'cancelled'
+                     && request.resource.data.diff(resource.data)
+                          .affectedKeys().hasOnly(['status', 'cancelledAt']))
+                    || (resource.data.status == 'delivered'
+                     && request.resource.data.status == 'return_requested'
+                     && request.time >= resource.data.deliveredAt
+                     && request.time <= resource.data.deliveredAt
+                          + duration.value(3, 'd')
+                     && request.resource.data.diff(resource.data)
+                          .affectedKeys()
+                          .hasOnly(['status', 'returnReason',
+                                    'returnRequestedAt'])))));
+    }
+
+    // ---------- reviews ----------
+    match /reviews/{orderId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.buyerId == request.auth.uid
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5
+        && get(/databases/$(database)/documents/orders/$(orderId))
+             .data.buyerId == request.auth.uid
+        && get(/databases/$(database)/documents/orders/$(orderId))
+             .data.status == 'delivered';
+      allow update, delete: if false;
+    }
+
+    // ---------- notifications ----------
+    match /notifications/{notificationId} {
+      allow read: if signedIn()
+        && resource.data.userId == request.auth.uid;
+      allow create: if signedIn();
+      allow update: if signedIn()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data)
+             .affectedKeys().hasOnly(['read']);
+      allow delete: if signedIn()
+        && resource.data.userId == request.auth.uid;
+    }
+
+    // ---------- chats ----------
+    match /chats/{chatId} {
+      allow read: if signedIn()
+        && request.auth.uid in resource.data.participants;
+      allow create: if signedIn()
+        && request.resource.data.buyerId == request.auth.uid
+        && request.auth.uid in request.resource.data.participants;
+      allow update: if signedIn()
+        && request.auth.uid in resource.data.participants;
+
+      match /messages/{messageId} {
+        allow read: if signedIn()
+          && request.auth.uid in chatParticipants(chatId);
+        allow create: if signedIn()
+          && request.auth.uid in chatParticipants(chatId)
+          && request.resource.data.senderId == request.auth.uid;
+        allow update: if signedIn()
+          && request.auth.uid in chatParticipants(chatId);
+      }
+    }
+
+    // everything else is closed
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
