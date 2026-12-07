@@ -81,7 +81,7 @@ class NotificationsScreen extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 6),
             Text(
-              'Order updates, offers, messages and reviews will show up here.',
+              'Order updates, messages and reviews will show up here.',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium,
             ),

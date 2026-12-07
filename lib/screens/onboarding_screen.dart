@@ -30,10 +30,10 @@ const List<_IntroSlide> _slides = [
   ),
   _IntroSlide(
     image: 'assets/onboarding/offer.png',
-    kicker: 'MAKE AN OFFER',
-    title: 'Negotiate your\nkind of price',
+    kicker: 'CHAT WITH SELLERS',
+    title: 'Ask before\nyou buy',
     body:
-        'Send a fair offer, chat with the seller and agree on a deal — then check out at that price.',
+        'Message the seller about size, condition or delivery — then check out safely in a tap.',
   ),
   _IntroSlide(
     image: 'assets/onboarding/impact.png',

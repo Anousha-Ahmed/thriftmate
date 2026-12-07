@@ -12,12 +12,10 @@ import '../services/item_service.dart';
 import '../services/notification_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
-import '../widgets/offer_sheet.dart';
 import 'checkout_screen.dart';
 import 'product_detail_screen.dart';
 
-/// One offer conversation: chat, offers, accept/decline and checkout at the
-/// agreed price.
+/// One chat conversation between a buyer and a seller about a listing.
 class ChatThreadScreen extends StatefulWidget {
   const ChatThreadScreen({
     super.key,
@@ -35,9 +33,7 @@ class ChatThreadScreen extends StatefulWidget {
 class _ChatThreadScreenState extends State<ChatThreadScreen> {
   final TextEditingController _text = TextEditingController();
   UserProfile? _profile;
-  String? _busyOfferId;
   bool _sending = false;
-  bool _makingOffer = false;
   bool _buying = false;
 
   String get _uid => AuthService.instance.currentUser?.uid ?? '';
@@ -100,77 +96,6 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
       _showMessage('Message could not be sent. Try again.');
     } finally {
       if (mounted) setState(() => _sending = false);
-    }
-  }
-
-  Future<void> _makeOffer(ChatThread thread) async {
-    if (_makingOffer) return;
-    final draft = await OfferSheet.show(
-      context,
-      price: thread.itemPrice,
-      itemName: thread.itemName,
-      initialAmount: thread.itemPrice == 0
-          ? null
-          : (thread.itemPrice * 0.9).round(),
-      title: thread.isSeller(_uid) ? 'Send a counter' : 'New offer',
-      submitLabel: 'Send offer',
-    );
-    if (draft == null || !mounted) return;
-
-    setState(() => _makingOffer = true);
-    try {
-      await ChatService.instance.sendOffer(
-        chatId: thread.id,
-        senderId: _uid,
-        senderName: _myName,
-        amount: draft.amount,
-        note: draft.note,
-      );
-      unawaited(NotificationService.instance.push(
-        userId: thread.isSeller(_uid) ? thread.buyerId : thread.sellerId,
-        type: 'offer',
-        title: thread.isSeller(_uid) ? 'New counter offer' : 'New offer',
-        body:
-            '$_myName offered ${formatPrice(draft.amount)} · ${thread.itemName}',
-        chatId: thread.id,
-        itemId: thread.itemId,
-      ));
-    } catch (_) {
-      _showMessage('Offer could not be sent. Try again.');
-    } finally {
-      if (mounted) setState(() => _makingOffer = false);
-    }
-  }
-
-  Future<void> _respond(
-    ChatThread thread,
-    ChatMessage message,
-    bool accept,
-  ) async {
-    if (_busyOfferId != null) return;
-    setState(() => _busyOfferId = message.id);
-    try {
-      await ChatService.instance.respondToOffer(
-        chatId: thread.id,
-        messageId: message.id,
-        amount: message.amount ?? 0,
-        accept: accept,
-        responderId: _uid,
-      );
-      unawaited(NotificationService.instance.push(
-        userId: thread.isBuyer(_uid) ? thread.sellerId : thread.buyerId,
-        type: 'offer',
-        title: accept ? 'Offer accepted' : 'Offer declined',
-        body: '${thread.itemName} · ${formatPrice(message.amount ?? 0)}',
-        chatId: thread.id,
-        itemId: thread.itemId,
-      ));
-    } on ChatException catch (e) {
-      _showMessage(e.message);
-    } catch (_) {
-      _showMessage('Could not update the offer. Try again.');
-    } finally {
-      if (mounted) setState(() => _busyOfferId = null);
     }
   }
 
@@ -274,7 +199,7 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
                         child: Padding(
                           padding: const EdgeInsets.all(28),
                           child: Text(
-                            'No messages yet. Say hi or send an offer to get things started.',
+                            'No messages yet. Say hi to get things started.',
                             textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
@@ -287,7 +212,7 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
                       itemCount: messages.length,
                       itemBuilder: (context, index) {
                         final message = messages[messages.length - 1 - index];
-                        return _bubble(thread, message);
+                        return _bubble(message);
                       },
                     );
                   },
@@ -434,23 +359,6 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
         top: false,
         child: Row(
           children: [
-            GestureDetector(
-              onTap: _makingOffer ? null : () => _makeOffer(thread),
-              child: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: AppColors.mustard,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(
-                  Icons.local_offer_outlined,
-                  size: 20,
-                  color: AppColors.ink.withValues(alpha: 0.8),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
             Expanded(
               child: TextField(
                 controller: _text,
@@ -493,7 +401,7 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
     );
   }
 
-  Widget _bubble(ChatThread thread, ChatMessage message) {
+  Widget _bubble(ChatMessage message) {
     final bool mine = message.senderId == _uid;
 
     if (message.isOffer) {
@@ -527,7 +435,7 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
                 children: [
                   Text(
                     formatPrice(message.amount ?? 0),
-                    style: GoogleFonts.plusJakartaSans(
+                    style: GoogleFonts.fraunces(
                       fontSize: 24,
                       fontWeight: FontWeight.w700,
                       color: AppColors.ink,
@@ -547,34 +455,6 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
                     color: AppColors.ink.withValues(alpha: 0.75),
                     height: 1.4,
                   ),
-                ),
-              ],
-              // The receiver answers: seller replies to buyer offers and
-              // buyer replies to seller counter offers.
-              if (!mine && message.isPending) ...[
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _smallButton(
-                        label: 'Decline',
-                        onTap: _busyOfferId == null
-                            ? () => _respond(thread, message, false)
-                            : null,
-                        filled: false,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _smallButton(
-                        label: 'Accept',
-                        onTap: _busyOfferId == null
-                            ? () => _respond(thread, message, true)
-                            : null,
-                        filled: true,
-                      ),
-                    ),
-                  ],
                 ),
               ],
               if (mine) ...[
@@ -671,44 +551,4 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
     );
   }
 
-  Widget _smallButton({
-    required String label,
-    required VoidCallback? onTap,
-    required bool filled,
-  }) {
-    if (filled) {
-      return ElevatedButton(
-        onPressed: onTap,
-        style: ElevatedButton.styleFrom(
-          minimumSize: const Size(0, 34),
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
-          textStyle: GoogleFonts.dmSans(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        child: Text(label),
-      );
-    }
-    return OutlinedButton(
-      onPressed: onTap,
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size(0, 34),
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        foregroundColor: AppColors.ink,
-        side: const BorderSide(color: AppColors.line, width: 1.2),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-        ),
-        textStyle: GoogleFonts.dmSans(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      child: Text(label),
-    );
-  }
 }

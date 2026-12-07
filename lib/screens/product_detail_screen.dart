@@ -15,7 +15,6 @@ import '../services/auth_service.dart';
 import '../services/cart_service.dart';
 import '../services/chat_service.dart';
 import '../services/item_service.dart';
-import '../services/notification_service.dart';
 import '../services/order_service.dart';
 import '../services/review_service.dart';
 import '../services/saved_service.dart';
@@ -23,7 +22,6 @@ import '../theme/app_theme.dart';
 import '../utils/format.dart';
 import '../utils/share_content.dart';
 import '../utils/trust.dart';
-import '../widgets/offer_sheet.dart';
 import '../widgets/price_tag.dart';
 import '../widgets/star_rating.dart';
 import '../widgets/thrift_photo.dart';
@@ -46,7 +44,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   UserProfile? _buyer;
   bool _saved = false;
-  bool _sendingOffer = false;
   bool _openingChat = false;
   StreamSubscription<Set<String>>? _savedSub;
 
@@ -129,57 +126,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   void _open(Widget screen) {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
-  }
-
-  Future<void> _sendOffer() async {
-    final buyer = _buyer;
-    if (buyer == null) {
-      _showMessage('Your profile is still loading. Try again in a moment.');
-      return;
-    }
-    if (_sendingOffer) return;
-
-    final draft = await OfferSheet.show(
-      context,
-      price: _item.price,
-      itemName: _item.name,
-      initialAmount: (_item.price * 0.9).round().clamp(50, _item.price).toInt(),
-    );
-    if (draft == null || !mounted) return;
-
-    setState(() => _sendingOffer = true);
-    try {
-      final chatId = await ChatService.instance.openThread(
-        item: _item,
-        buyer: buyer,
-        amount: draft.amount,
-        note: draft.note,
-      );
-      unawaited(
-        NotificationService.instance.push(
-          userId: _item.sellerId,
-          type: 'offer',
-          title: 'New offer',
-          body:
-              '${buyer.name} offered ${formatPrice(draft.amount)} for ${_item.name}',
-          chatId: chatId,
-          itemId: _item.id,
-        ),
-      );
-      final thread = await ChatService.instance.getThread(chatId);
-      if (!mounted) return;
-      if (thread == null) {
-        _showMessage('Offer sent. Open Chats to continue.');
-        return;
-      }
-      _open(ChatThreadScreen(threadId: chatId, initial: thread));
-    } on ChatException catch (e) {
-      _showMessage(e.message);
-    } catch (_) {
-      _showMessage('Could not send the offer. Please try again.');
-    } finally {
-      if (mounted) setState(() => _sendingOffer = false);
-    }
   }
 
   Future<void> _openChat() async {
@@ -344,26 +290,33 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   Future<void> _shareWhatsApp() async {
-    final url = Uri.parse(
-      'https://wa.me/?text=${Uri.encodeComponent(itemShareMessage(_item))}',
-    );
+    final message = itemShareMessage(_item);
+    // Copy first so the buyer can paste the message even if WhatsApp never
+    // opens (e.g. app missing, or the OS blocks the external launch).
     try {
-      final ok = await launchUrl(url, mode: LaunchMode.externalApplication);
-      if (!ok && mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            const SnackBar(content: Text('Could not open WhatsApp.')),
-          );
-      }
+      await Clipboard.setData(ClipboardData(text: message));
+    } catch (_) {}
+    final url = Uri.parse(
+      'https://wa.me/?text=${Uri.encodeComponent(message)}',
+    );
+    bool opened = false;
+    try {
+      opened = await launchUrl(url, mode: LaunchMode.externalApplication);
     } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Could not open WhatsApp.')),
-        );
+      opened = false;
     }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            opened
+                ? 'WhatsApp opened with the item message. Pick a chat and send.'
+                : 'WhatsApp could not be opened. Item message copied — paste it manually.',
+          ),
+        ),
+      );
   }
 
   Future<void> _shareInstagram() async {
@@ -395,16 +348,31 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   Future<void> _shareMore() async {
+    final message = itemShareMessage(_item);
+    bool shared = false;
     try {
-      await Share.share(itemShareMessage(_item));
+      final result = await Share.share(
+        message,
+        subject: '${_item.name} on ThriftMate',
+      );
+      shared = result.status != ShareResultStatus.unavailable;
     } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Could not open the share sheet.')),
-        );
+      shared = false;
     }
+    if (shared) return;
+    // No share sheet (desktop, some browsers): copy the message instead so
+    // sharing still works from any app.
+    try {
+      await Clipboard.setData(ClipboardData(text: message));
+    } catch (_) {}
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Share sheet not available. Item link copied — paste it in any app.'),
+        ),
+      );
   }
 
   Widget _shareRow(BuildContext context) {
@@ -483,13 +451,20 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              PriceTag(price: formatPrice(_item.price), angle: -0.04),
+              PriceTag(
+                price: formatPrice(_item.effectivePrice),
+                originalPrice:
+                    _item.onSale ? formatPrice(_item.price) : null,
+                caption:
+                    _item.onSale ? 'SALE -${_item.discountPercent}%' : 'PRICE',
+                angle: -0.04,
+              ),
               const SizedBox(width: 14),
               Expanded(
                 child: Text(
                   _isOwn
                       ? 'This is your listing'
-                      : 'Ask a question or send an offer below',
+                      : 'Ask the seller a question below',
                   style: GoogleFonts.dmSans(
                     fontSize: 12,
                     height: 1.4,
@@ -655,7 +630,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             alignment: Alignment.center,
             child: Text(
               initial,
-              style: GoogleFonts.plusJakartaSans(
+              style: GoogleFonts.fraunces(
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
                 color: AppColors.forest,
@@ -896,7 +871,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             SizedBox(width: 10),
             Expanded(
               child: Text(
-                'Preview of your listing. Buyers see this page with Chat, Offer and Add to cart.',
+                'Preview of your listing. Buyers see this page with Chat and Add to cart.',
                 style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
               ),
             ),
@@ -940,24 +915,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       )
                     : const Icon(Icons.chat_bubble_outline_rounded, size: 18),
                 label: const Text('Chat'),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              flex: 3,
-              child: OutlinedButton.icon(
-                onPressed: _sendingOffer ? null : _sendOffer,
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                ),
-                icon: _sendingOffer
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.local_offer_outlined, size: 18),
-                label: const Text('Offer'),
               ),
             ),
             const SizedBox(width: 8),

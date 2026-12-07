@@ -110,7 +110,7 @@ class ChatService {
       'itemName': item.name,
       'itemBrand': item.brand,
       'itemSize': item.size,
-      'itemPrice': item.price,
+      'itemPrice': item.effectivePrice,
       'buyerId': buyer.uid,
       'buyerName': buyer.name,
       'buyerUsername': buyer.username,

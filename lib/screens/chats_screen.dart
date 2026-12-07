@@ -8,11 +8,16 @@ import '../theme/app_theme.dart';
 import '../utils/format.dart';
 import 'chat_thread_screen.dart';
 
-/// All offer conversations for the signed-in user.
+/// Chat conversations for the signed-in user, scoped to the current mode:
+/// buyer mode lists threads they started, seller mode lists threads about
+/// their listings. The same account keeps the two inboxes separate.
 class ChatsScreen extends StatelessWidget {
-  const ChatsScreen({super.key, required this.uid});
+  const ChatsScreen({super.key, required this.uid, this.role = 'buyer'});
 
   final String uid;
+  final String role;
+
+  bool get _selling => role == 'seller';
 
   @override
   Widget build(BuildContext context) {
@@ -47,14 +52,17 @@ class ChatsScreen extends StatelessWidget {
                 if (!snap.hasData) {
                   return const Center(child: CircularProgressIndicator());
                 }
-                final threads = snap.data!;
+                final threads = snap.data!
+                    .where((t) => _selling ? t.isSeller(uid) : t.isBuyer(uid))
+                    .toList();
                 if (threads.isEmpty) {
                   return _state(
                     context,
                     icon: Icons.chat_bubble_outline_rounded,
                     title: 'No conversations yet',
-                    message:
-                        'Open any piece and tap "Chat" or "Offer" to start a conversation. Your threads will live here.',
+                    message: _selling
+                        ? 'Buyer questions about your listings will appear here. Switch to buying mode to see chats you started.'
+                        : 'Open any piece and tap "Chat" to start a conversation. Your threads will live here.',
                   );
                 }
                 return ListView.separated(
@@ -108,7 +116,7 @@ class ChatsScreen extends StatelessWidget {
               alignment: Alignment.center,
               child: Text(
                 initial,
-                style: GoogleFonts.plusJakartaSans(
+                style: GoogleFonts.fraunces(
                   fontSize: 20,
                   fontWeight: FontWeight.w600,
                   color: AppColors.forest,
@@ -161,7 +169,7 @@ class ChatsScreen extends StatelessWidget {
                       Expanded(
                         child: Text(
                           thread.lastMessage.isEmpty
-                              ? 'Say hi or send an offer'
+                              ? 'Say hi to the seller'
                               : thread.lastMessage,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
