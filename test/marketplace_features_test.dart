@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:thriftmate/models/item.dart';
 import 'package:thriftmate/models/shop_order.dart';
 import 'package:thriftmate/utils/analytics.dart';
+import 'package:thriftmate/utils/promo.dart';
 import 'package:thriftmate/utils/share_content.dart';
 import 'package:thriftmate/utils/trust.dart';
 
@@ -109,6 +110,55 @@ void main() {
       expect(_order(status: 'return_requested').isReturnRequested, isTrue);
       expect(_order(status: 'returned').isReturned, isTrue);
       expect(_order(status: 'delivered').isDelivered, isTrue);
+    });
+  });
+
+  group('THRIFTMATE10 promo', () {
+    test('is valid regardless of case and surrounding spaces', () {
+      expect(isPromoCodeValid('THRIFTMATE10'), isTrue);
+      expect(isPromoCodeValid(' thriftmate10 '), isTrue);
+      expect(isPromoCodeValid('THRIFT10'), isFalse);
+      expect(isPromoCodeValid(''), isFalse);
+    });
+
+    test('takes exactly 10% off the subtotal', () {
+      expect(promoDiscountFor(2500), 250);
+      expect(promoDiscountFor(1999), 200);
+      expect(promoDiscountFor(0), 0);
+    });
+
+    test('discounted order total keeps delivery on top', () {
+      final order = ShopOrder(
+        id: 'o1',
+        buyerId: 'buyer1',
+        buyerName: 'Buyer One',
+        sellerId: 'seller1',
+        sellerName: 'Seller One',
+        sellerUsername: 'sellerone',
+        lines: const [
+          OrderLine(
+            itemId: 'item1',
+            name: 'Denim Jacket',
+            brand: 'Levis',
+            size: 'M',
+            price: 2500,
+          ),
+        ],
+        subtotal: 2500,
+        deliveryFee: kDeliveryFee,
+        discount: 250,
+        promoCode: kPromoCode,
+        status: 'pending',
+        shipping: const ShippingAddress(
+          name: 'Buyer One',
+          phone: '03001234567',
+          city: 'Lahore',
+          address: '12 Mall Road',
+        ),
+      );
+      expect(order.total, 2500 - 250 + kDeliveryFee);
+      // The platform funds the promo, so seller earnings ignore it.
+      expect(order.sellerEarnings, order.subtotal - order.platformFee);
     });
   });
 
