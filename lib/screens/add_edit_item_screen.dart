@@ -28,6 +28,7 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
   late final TextEditingController _nameController;
   late final TextEditingController _brandController;
   late final TextEditingController _priceController;
+  late final TextEditingController _saleController;
   late final TextEditingController _descriptionController;
   final ImagePicker _picker = ImagePicker();
 
@@ -35,6 +36,7 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
   String? _category;
   String? _size;
   String? _condition;
+  bool _onSale = false;
   bool _photoError = false;
   bool _saving = false;
 
@@ -48,14 +50,18 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
     _brandController = TextEditingController(text: item?.brand ?? '');
     _priceController =
         TextEditingController(text: item == null ? '' : item.price.toString());
+    _saleController =
+        TextEditingController(text: item?.salePrice?.toString() ?? '');
     _descriptionController =
         TextEditingController(text: item?.description ?? '');
     _priceController.addListener(() => setState(() {}));
+    _saleController.addListener(() => setState(() {}));
 
     if (item != null) {
       _category = item.category;
       _size = item.size;
       _condition = item.condition;
+      _onSale = item.salePrice != null;
       for (final encoded in item.images) {
         try {
           _photos.add(base64Decode(encoded));
@@ -69,6 +75,7 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
     _nameController.dispose();
     _brandController.dispose();
     _priceController.dispose();
+    _saleController.dispose();
     _descriptionController.dispose();
     super.dispose();
   }
@@ -113,6 +120,8 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
 
     final images = _photos.map(base64Encode).toList();
     final price = int.parse(_priceController.text.trim());
+    final salePrice =
+        _onSale ? int.parse(_saleController.text.trim()) : null;
 
     setState(() => _saving = true);
     try {
@@ -125,6 +134,7 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
           size: _size!,
           condition: _condition!,
           price: price,
+          salePrice: salePrice,
           description: _descriptionController.text,
           images: images,
         );
@@ -145,6 +155,7 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
           size: _size!,
           condition: _condition!,
           price: price,
+          salePrice: salePrice,
           description: _descriptionController.text,
           images: images,
         );
@@ -290,7 +301,10 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
   Widget _buildFeePreview() {
     final price = int.tryParse(_priceController.text.trim());
     if (price == null || price <= 0) return const SizedBox.shrink();
-    final fee = (price * kPlatformFeeRate).round();
+    final sale = _onSale ? int.tryParse(_saleController.text.trim()) : null;
+    final effective =
+        (sale != null && sale >= 50 && sale < price) ? sale : price;
+    final fee = (effective * kPlatformFeeRate).round();
     final percent = (kPlatformFeeRate * 100).round();
     return Padding(
       padding: const EdgeInsets.only(top: 10),
@@ -308,7 +322,7 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
             Expanded(
               child: Text(
                 'ThriftMate fee ($percent%): ${formatPrice(fee)}   •   '
-                'You receive: ${formatPrice(price - fee)}',
+                'You receive: ${formatPrice(effective - fee)}',
                 style: const TextStyle(fontSize: 12.5),
               ),
             ),
@@ -414,7 +428,52 @@ class _AddEditItemScreenState extends State<AddEditItemScreen> {
                   ),
                 ),
                 _buildFeePreview(),
-                const SizedBox(height: 16),
+                const SizedBox(height: 8),
+
+                SwitchListTile.adaptive(
+                  value: _onSale,
+                  onChanged: (v) => setState(() => _onSale = v),
+                  contentPadding: EdgeInsets.zero,
+                  activeThumbColor: AppColors.primary,
+                  title: Row(
+                    children: [
+                      const Icon(Icons.percent_rounded,
+                          size: 18, color: AppColors.primary),
+                      const SizedBox(width: 6),
+                      const Text('Put this piece on sale',
+                          style: TextStyle(fontWeight: FontWeight.w600)),
+                    ],
+                  ),
+                  subtitle: const Text(
+                      'Buyers will see a SALE badge with the discounted price.'),
+                ),
+                if (_onSale) ...[
+                  TextFormField(
+                    controller: _saleController,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly
+                    ],
+                    validator: (v) {
+                      final t = (v ?? '').trim();
+                      if (t.isEmpty) return 'Sale price is required';
+                      final value = int.tryParse(t);
+                      if (value == null) return 'Enter a valid price';
+                      if (value < 50) return 'Minimum price is Rs. 50';
+                      final original = int.tryParse(_priceController.text.trim());
+                      if (original != null && value >= original) {
+                        return 'Sale price must be below the original price';
+                      }
+                      return null;
+                    },
+                    decoration: const InputDecoration(
+                      labelText: 'Sale price (PKR)',
+                      prefixText: 'Rs. ',
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                const SizedBox(height: 8),
 
                 TextFormField(
                   controller: _descriptionController,

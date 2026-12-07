@@ -7,6 +7,7 @@ import '../services/order_service.dart';
 import '../services/review_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
+import '../utils/promo.dart';
 import '../widgets/order_status_chip.dart';
 import '../widgets/star_rating.dart';
 
@@ -356,6 +357,11 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                 _line('${l.name} (Size ${l.size})', formatPrice(l.price)),
               const Divider(color: AppColors.border),
               _line('Subtotal', formatPrice(o.subtotal)),
+              if (o.discount > 0)
+                _line(
+                  'Promo (${o.promoCode ?? kPromoCode})',
+                  '− ${formatPrice(o.discount)}',
+                ),
               _line('Delivery', formatPrice(o.deliveryFee)),
               const Divider(color: AppColors.border),
               _line(

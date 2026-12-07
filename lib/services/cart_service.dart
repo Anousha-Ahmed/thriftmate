@@ -11,7 +11,7 @@ class CartService extends ChangeNotifier {
 
   List<Item> get items => List.unmodifiable(_items);
   int get count => _items.length;
-  int get subtotal => _items.fold<int>(0, (sum, i) => sum + i.price);
+  int get subtotal => _items.fold<int>(0, (sum, i) => sum + i.effectivePrice);
 
   bool contains(String itemId) => _items.any((i) => i.id == itemId);
 

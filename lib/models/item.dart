@@ -38,6 +38,7 @@ class Item {
     required this.images,
     required this.status,
     required this.views,
+    this.salePrice,
     this.createdAt,
   });
 
@@ -51,6 +52,7 @@ class Item {
   final String size;
   final String condition;
   final int price; // PKR
+  final int? salePrice; // PKR, optional discounted price (< price)
   final String description;
   final List<String> images; // base64-encoded, compressed
   final String status; // 'active' or 'sold'
@@ -58,8 +60,17 @@ class Item {
   final DateTime? createdAt;
 
   bool get isSold => status == 'sold';
-  int get platformFee => (price * kPlatformFeeRate).round();
-  int get sellerEarnings => price - platformFee;
+
+  bool get onSale => salePrice != null && salePrice! > 0 && salePrice! < price;
+
+  /// Price the buyer actually pays: the sale price when on sale.
+  int get effectivePrice => onSale ? salePrice! : price;
+
+  int get discountPercent =>
+      onSale ? (((price - salePrice!) * 100) / price).round() : 0;
+
+  int get platformFee => (effectivePrice * kPlatformFeeRate).round();
+  int get sellerEarnings => effectivePrice - platformFee;
 
   /// Decoded once per Item instance (not on every rebuild).
   late final Uint8List? coverBytes =
@@ -91,6 +102,7 @@ class Item {
       images: List<String>.from(d['images'] ?? const <String>[]),
       status: (d['status'] ?? 'active') as String,
       views: ((d['views'] ?? 0) as num).toInt(),
+      salePrice: (d['salePrice'] as num?)?.toInt(),
       createdAt: ts is Timestamp ? ts.toDate() : null,
     );
   }

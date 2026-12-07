@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 import 'package:flutter/material.dart';
 import '../config/stripe_config.dart';
 import '../models/item.dart';
@@ -10,6 +11,7 @@ import '../services/order_service.dart';
 import '../services/payment_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
+import '../utils/promo.dart';
 import 'order_success_screen.dart';
 
 class CheckoutScreen extends StatefulWidget {
@@ -34,10 +36,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final _phoneController = TextEditingController();
   final _cityController = TextEditingController();
   final _addressController = TextEditingController();
+  final _promoController = TextEditingController();
 
   UserProfile? _profile;
   String _method = 'cod';
   bool _placing = false;
+  bool _promoApplied = false;
+  bool _promoError = false;
 
   @override
   void initState() {
@@ -51,6 +56,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     _phoneController.dispose();
     _cityController.dispose();
     _addressController.dispose();
+    _promoController.dispose();
     super.dispose();
   }
 
@@ -76,6 +82,21 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   String _normalizedPhone() =>
       _phoneController.text.replaceAll(RegExp(r'[\s-]'), '');
+
+  void _applyPromo() {
+    final code = _promoController.text.trim();
+    if (code.isEmpty) {
+      setState(() => _promoError = true);
+      return;
+    }
+    setState(() {
+      _promoApplied = isPromoCodeValid(code);
+      _promoError = !_promoApplied;
+    });
+    if (_promoApplied) {
+      _showMessage('Promo applied — 10% off your order');
+    }
+  }
 
   Future<void> _placeOrder() async {
     if (!_formKey.currentState!.validate()) return;
@@ -110,6 +131,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           buyer: profile,
           items: widget.items,
           priceOverrides: widget.priceOverrides,
+          discount: _promoApplied ? promoDiscountFor(_subtotal) : 0,
+          promoCode: _promoApplied ? kPromoCode : null,
           paymentMethod: paymentMethod,
           paymentStatus: paymentStatus,
           paymentIntentId: paymentIntentId,
@@ -147,6 +170,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       _showMessage(e.message);
     } on OrderException catch (e) {
       _showMessage(e.message);
+    } on FirebaseException catch (e) {
+      _showMessage(e.code == 'unavailable'
+          ? 'You are offline. Connect to the internet to place the order.'
+          : 'Could not place the order. Please try again.');
     } catch (_) {
       _showMessage('Could not place the order. Please try again.');
     } finally {
@@ -174,7 +201,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 
-  int _priceFor(Item item) => widget.priceOverrides[item.id] ?? item.price;
+  int _priceFor(Item item) => widget.priceOverrides[item.id] ?? item.effectivePrice;
+
+  int get _subtotal =>
+      widget.items.fold<int>(0, (s, i) => s + _priceFor(i));
 
   Widget _paymentOption({
     required String value,
@@ -229,11 +259,79 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 
+  Widget _promoField(int subtotal) {
+    if (_promoApplied) {
+      return Container(
+        padding: const EdgeInsets.fromLTRB(12, 9, 8, 9),
+        decoration: BoxDecoration(
+          color: AppColors.success.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.check_circle_rounded,
+                size: 18, color: AppColors.success),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '$kPromoCode applied · saving ${formatPrice(promoDiscountFor(subtotal))}',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () => setState(() {
+                _promoApplied = false;
+                _promoController.clear();
+              }),
+              child: const Text('Remove'),
+            ),
+          ],
+        ),
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: TextField(
+            controller: _promoController,
+            textCapitalization: TextCapitalization.characters,
+            onChanged: (_) {
+              if (_promoError) setState(() => _promoError = false);
+            },
+            decoration: InputDecoration(
+              hintText: 'Promo code (try THRIFTMATE10)',
+              isDense: true,
+              errorText: _promoError ? 'That code is not valid' : null,
+              prefixIcon: const Icon(Icons.local_offer_outlined,
+                  size: 18, color: AppColors.textMuted),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        SizedBox(
+          height: 48,
+          child: ElevatedButton(
+            onPressed: _applyPromo,
+            style: ElevatedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+            ),
+            child: const Text('Apply'),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final subtotal =
-        widget.items.fold<int>(0, (s, i) => s + _priceFor(i));
+    final subtotal = _subtotal;
     final delivery = deliveryFeeFor(widget.items);
+    final discount = _promoApplied ? promoDiscountFor(subtotal) : 0;
+    final total = subtotal - discount + delivery;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -322,7 +420,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     icon: Icons.credit_card_rounded,
                     title: 'Card payment',
                     subtitle:
-                        'Visa / Mastercard · charged as ${usdLabelForPkr(subtotal + delivery)} via Stripe',
+                        'Visa / Mastercard · charged as ${usdLabelForPkr(total)} via Stripe',
                   ),
                 ],
                 const SizedBox(height: 24),
@@ -345,10 +443,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           formatPrice(_priceFor(item)),
                         ),
                       const Divider(color: AppColors.border),
+                      _promoField(subtotal),
+                      const SizedBox(height: 10),
                       _summaryLine('Subtotal', formatPrice(subtotal)),
+                      if (discount > 0)
+                        _summaryLine(
+                          'Promo $kPromoCode (−10%)',
+                          '− ${formatPrice(discount)}',
+                        ),
                       _summaryLine('Delivery', formatPrice(delivery)),
                       const Divider(color: AppColors.border),
-                      _summaryLine('Total to pay', formatPrice(subtotal + delivery),
+                      _summaryLine('Total to pay', formatPrice(total),
                           bold: true),
                     ],
                   ),

@@ -19,6 +19,8 @@ class Product {
     required this.price,
     this.imageBytes,
     this.isWishlisted = false,
+    this.originalPrice,
+    this.discountPercent = 0,
   });
 
   final String id;
@@ -26,9 +28,15 @@ class Product {
   final String brand;
   final String size;
   final String condition;
-  final String price; // already formatted, e.g. "Rs. 1,200"
+  final String price; // already formatted, e.g. "Rs. 1,200" (sale price if on sale)
   final Uint8List? imageBytes;
   final bool isWishlisted;
+
+  /// Original price before the sale, formatted. Null when not on sale.
+  final String? originalPrice;
+  final int discountPercent;
+
+  bool get onSale => originalPrice != null;
 
   factory Product.fromItem(Item item, {bool wishlisted = false}) {
     return Product(
@@ -37,9 +45,11 @@ class Product {
       brand: item.brand,
       size: item.size,
       condition: item.condition,
-      price: formatPrice(item.price),
+      price: formatPrice(item.effectivePrice),
       imageBytes: item.coverBytes,
       isWishlisted: wishlisted,
+      originalPrice: item.onSale ? formatPrice(item.price) : null,
+      discountPercent: item.discountPercent,
     );
   }
 }
@@ -95,22 +105,47 @@ class ProductCard extends StatelessWidget {
                   Positioned(
                     top: 8,
                     left: 8,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface.withValues(alpha: 0.92),
-                        borderRadius: BorderRadius.circular(7),
-                      ),
-                      child: Text(
-                        product.condition.toUpperCase(),
-                        style: GoogleFonts.dmSans(
-                          fontSize: 8.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.9,
-                          color: AppColors.ink,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface.withValues(alpha: 0.92),
+                            borderRadius: BorderRadius.circular(7),
+                          ),
+                          child: Text(
+                            product.condition.toUpperCase(),
+                            style: GoogleFonts.dmSans(
+                              fontSize: 8.5,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.9,
+                              color: AppColors.ink,
+                            ),
+                          ),
                         ),
-                      ),
+                        if (product.onSale) ...[
+                          const SizedBox(height: 4),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: AppColors.clay,
+                              borderRadius: BorderRadius.circular(7),
+                            ),
+                            child: Text(
+                              'SALE -${product.discountPercent}%',
+                              style: GoogleFonts.dmSans(
+                                fontSize: 8.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.9,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                   Positioned(
@@ -171,17 +206,40 @@ class ProductCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 7),
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Expanded(
-                        child: Text(
-                          product.price,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.dmSans(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13.5,
-                            color: AppColors.forest,
-                          ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                product.price,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.dmSans(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13.5,
+                                  color: AppColors.forest,
+                                ),
+                              ),
+                            ),
+                            if (product.onSale) ...[
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: Text(
+                                  product.originalPrice!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.dmSans(
+                                    fontSize: 10,
+                                    color: AppColors.muted,
+                                    decoration: TextDecoration.lineThrough,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                       if (product.size.isNotEmpty)

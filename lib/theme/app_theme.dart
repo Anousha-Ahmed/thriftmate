@@ -1,26 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// ThriftMate design system — "fresh marketplace" look.
+/// ThriftMate design system — "warm boutique" look.
 ///
-/// The older token names (primary, darkAccent, textDark ...) are kept as
-/// aliases so every existing screen picks up the new palette without being
-/// rewritten.
+/// Cream paper background, terracotta primary and espresso ink, paired with
+/// Fraunces serif headings for the pre-loved / curated feel. The older token
+/// names (primary, darkAccent, textDark ...) are kept as aliases so every
+/// existing screen picks up the palette without being rewritten.
 class AppColors {
   // Core palette
-  static const Color canvas = Color(0xFFF6F8F6); // light mist background
+  static const Color canvas = Color(0xFFFAF6EE); // warm paper
   static const Color surface = Color(0xFFFFFFFF);
-  static const Color ink = Color(0xFF17211B); // near-black text
-  static const Color forest = Color(0xFF0E7A57); // emerald primary
-  static const Color forestDeep = Color(0xFF0A5A41); // pressed / gradients
-  static const Color clay = Color(0xFFEF6C4D); // coral accent, sell action
-  static const Color mustard = Color(0xFFF3B04C); // warm highlight
-  static const Color sage = Color(0xFF7FA08E); // soft chips
-  static const Color line = Color(0xFFE2E8E2); // hairlines
-  static const Color sand = Color(0xFFEDF2ED); // fill / placeholders
-  static const Color muted = Color(0xFF66736B); // secondary text
-  static const Color success = Color(0xFF128A5E);
-  static const Color error = Color(0xFFC03221);
+  static const Color ink = Color(0xFF241D17); // espresso text
+  static const Color forest = Color(0xFFB5552E); // terracotta primary
+  static const Color forestDeep = Color(0xFF8E3F1F); // pressed / gradients
+  static const Color clay = Color(0xFF2B211B); // espresso accent, sell action
+  static const Color mustard = Color(0xFFDFA64B); // warm highlight
+  static const Color sage = Color(0xFF8C9B78); // olive chips
+  static const Color line = Color(0xFFEADFD0); // warm hairlines
+  static const Color sand = Color(0xFFF3EADC); // fill / placeholders
+  static const Color muted = Color(0xFF7B6A5D); // secondary text
+  static const Color success = Color(0xFF3F7D5C);
+  static const Color error = Color(0xFFB23B2E);
 
   // Legacy aliases used across the project
   static const Color primary = forest;
@@ -68,7 +69,7 @@ class AppTheme {
       Color color = AppColors.ink,
       double letterSpacing = -0.6,
     }) =>
-        GoogleFonts.plusJakartaSans(
+        GoogleFonts.fraunces(
           fontSize: size,
           fontWeight: weight,
           height: height,
@@ -163,7 +164,7 @@ class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: AppColors.clay,
+          foregroundColor: AppColors.forest,
           textStyle: sans(14, weight: FontWeight.w600),
         ),
       ),

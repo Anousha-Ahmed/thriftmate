@@ -85,6 +85,8 @@ class ShopOrder {
     required this.deliveryFee,
     required this.status,
     required this.shipping,
+    this.discount = 0,
+    this.promoCode,
     this.paymentMethod = 'cod',
     this.paymentStatus = 'due',
     this.paymentIntentId,
@@ -107,6 +109,9 @@ class ShopOrder {
   final List<OrderLine> lines;
   final int subtotal;
   final int deliveryFee;
+  /// Promo discount already applied to this order (funded by the platform).
+  final int discount;
+  final String? promoCode;
   // pending, shipped, delivered, cancelled, return_requested, returned
   final String status;
   final ShippingAddress shipping;
@@ -141,7 +146,12 @@ class ShopOrder {
 
   String get paymentLabel => paidByCard ? 'Paid by card' : 'Cash on delivery';
 
-  int get total => subtotal + deliveryFee;
+  int get total {
+    final t = subtotal - discount + deliveryFee;
+    return t < 0 ? 0 : t;
+  }
+  // The promo is funded by the platform: seller earnings stay based on the
+  // subtotal, so sellers never lose money on a discount.
   int get platformFee => (subtotal * kPlatformFeeRate).round();
   int get sellerEarnings => subtotal - platformFee;
   String get shortId =>
@@ -171,6 +181,8 @@ class ShopOrder {
           .toList(),
       subtotal: ((d['subtotal'] ?? 0) as num).toInt(),
       deliveryFee: ((d['deliveryFee'] ?? 0) as num).toInt(),
+      discount: ((d['discount'] ?? 0) as num).toInt(),
+      promoCode: d['promoCode'] as String?,
       status: (d['status'] ?? 'pending') as String,
       shipping: ShippingAddress.fromMap(
         Map<String, dynamic>.from((d['shipping'] ?? const {}) as Map),

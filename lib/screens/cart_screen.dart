@@ -60,7 +60,7 @@ class CartScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  formatPrice(item.price),
+                  formatPrice(item.effectivePrice),
                   style: const TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 15,

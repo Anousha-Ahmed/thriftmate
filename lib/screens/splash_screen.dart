@@ -1,14 +1,17 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../models/item.dart';
 import '../models/user_profile.dart';
 import '../services/auth_service.dart';
+import '../services/item_service.dart';
 import '../services/onboarding_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/role_router.dart';
-import '../widgets/app_logo.dart';
 import 'complete_profile_screen.dart';
+import 'home_screen.dart';
 import 'login_screen.dart';
 import 'onboarding_screen.dart';
 
@@ -54,6 +57,13 @@ class _SplashScreenState extends State<SplashScreen> {
 
       if (profile != null) {
         next = homeForRole(profile.role);
+        final Item? deepItem = await _openFromLink();
+        if (deepItem != null) {
+          next = HomeScreen(
+            role: profile.role == 'seller' ? 'seller' : 'buyer',
+            openItem: deepItem,
+          );
+        }
       } else if (couldNotLoadProfile) {
         // Offline or rules issue: the shell handles the profile itself.
         next = homeForRole('buyer');
@@ -73,6 +83,20 @@ class _SplashScreenState extends State<SplashScreen> {
     );
   }
 
+  /// A shared link looks like `.../?item=<id>`; on web it opens that listing.
+  Future<Item?> _openFromLink() async {
+    if (!kIsWeb) return null;
+    final id = Uri.base.queryParameters['item'];
+    if (id == null || id.isEmpty) return null;
+    try {
+      return await ItemService.instance
+          .getItem(id)
+          .timeout(const Duration(seconds: 5));
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Firebase restores the saved session from disk/indexedDB. `currentUser`
   /// is usually filled already; the auth stream covers slower restores.
   Future<User?> _restoredUser() async {
@@ -88,16 +112,16 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.forest,
+      backgroundColor: AppColors.canvas,
       body: DecoratedBox(
         decoration: const BoxDecoration(
           gradient: RadialGradient(
             center: Alignment(0, -0.35),
             radius: 1.35,
             colors: [
-              Color(0xFF12946A),
-              AppColors.forest,
-              Color(0xFF06301F),
+              Color(0xFFFDF8F0),
+              AppColors.canvas,
+              Color(0xFFF3E6D5),
             ],
           ),
         ),
@@ -107,23 +131,78 @@ class _SplashScreenState extends State<SplashScreen> {
             Positioned(
               top: -80,
               right: -60,
-              child: _glow(240, Colors.white.withValues(alpha: 0.05)),
+              child: _glow(240, AppColors.forest.withValues(alpha: 0.06)),
             ),
             Positioned(
               bottom: -90,
               left: -70,
-              child: _glow(260, AppColors.mustard.withValues(alpha: 0.10)),
+              child: _glow(260, AppColors.mustard.withValues(alpha: 0.12)),
             ),
             Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const AppLogo(
-                    size: 124,
-                    light: true,
-                    showTagline: true,
+                  SizedBox(
+                    width: 340,
+                    height: 320,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        _tile('assets/onboarding/splash_jeans.png', -0.11,
+                            const Alignment(-1.18, -1.0), 96),
+                        _tile('assets/onboarding/splash_sneakers.png', 0.09,
+                            const Alignment(1.16, -0.82), 88),
+                        _tile('assets/onboarding/splash_bag.png', 0.08,
+                            const Alignment(-1.1, 1.0), 90),
+                        _tile('assets/onboarding/splash_dress.png', -0.08,
+                            const Alignment(1.14, 1.02), 84),
+                        Center(
+                          child: Container(
+                            width: 216,
+                            height: 216,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(28),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: AppColors.ink.withValues(alpha: 0.10),
+                                  blurRadius: 30,
+                                  offset: const Offset(0, 12),
+                                ),
+                              ],
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(28),
+                              child: Image.asset(
+                                'assets/onboarding/splash_hero.png',
+                                width: 216,
+                                height: 216,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 6),
+                  Text(
+                    'ThriftMate',
+                    style: GoogleFonts.fraunces(
+                      fontSize: 36,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.ink,
+                      letterSpacing: -0.8,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Buy & sell pre-loved clothing',
+                    style: GoogleFonts.dmSans(
+                      fontSize: 13.5,
+                      color: AppColors.muted,
+                    ),
+                  ),
+                  const SizedBox(height: 28),
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -134,13 +213,13 @@ class _SplashScreenState extends State<SplashScreen> {
                       _purpose('REHOME'),
                     ],
                   ),
-                  const SizedBox(height: 38),
-                  SizedBox(
-                    width: 22,
-                    height: 22,
+                  const SizedBox(height: 36),
+                  const SizedBox(
+                    width: 20,
+                    height: 20,
                     child: CircularProgressIndicator(
                       strokeWidth: 2.2,
-                      color: Colors.white.withValues(alpha: 0.7),
+                      color: AppColors.forest,
                     ),
                   ),
                 ],
@@ -160,6 +239,34 @@ class _SplashScreenState extends State<SplashScreen> {
     );
   }
 
+  Widget _tile(String asset, double angle, Alignment align, double size) {
+    return Align(
+      alignment: align,
+      child: Transform.rotate(
+        angle: angle,
+        child: Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Colors.white, width: 3),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.ink.withValues(alpha: 0.12),
+                blurRadius: 18,
+                offset: const Offset(0, 7),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(17),
+            child: Image.asset(asset, fit: BoxFit.cover),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _purpose(String label) {
     return Text(
       label,
@@ -167,7 +274,7 @@ class _SplashScreenState extends State<SplashScreen> {
         fontSize: 9.5,
         fontWeight: FontWeight.w700,
         letterSpacing: 1.8,
-        color: Colors.white.withValues(alpha: 0.72),
+        color: AppColors.forest,
       ),
     );
   }

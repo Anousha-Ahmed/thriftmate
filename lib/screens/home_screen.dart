@@ -16,6 +16,7 @@ import 'cart_screen.dart';
 import 'chats_screen.dart';
 import 'discover_screen.dart';
 import 'my_listings_screen.dart';
+import 'product_detail_screen.dart';
 import 'profile_screen.dart';
 import 'seller_dashboard_screen.dart';
 
@@ -23,9 +24,12 @@ import 'seller_dashboard_screen.dart';
 /// buyer = Discover / Browse / Sell / Chats / Profile
 /// seller = Shop / Listings / Sell / Chats / Profile
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, this.role = 'buyer'});
+  const HomeScreen({super.key, this.role = 'buyer', this.openItem});
 
   final String role;
+
+  /// Listing to open right away (from a shared `?item=` link).
+  final Item? openItem;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -47,6 +51,15 @@ class _HomeScreenState extends State<HomeScreen> {
     _itemsStream = ItemService.instance.activeItems();
     _loadProfile();
     _watchSaved();
+    final deepItem = widget.openItem;
+    if (deepItem != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => ProductDetailScreen(item: deepItem),
+        ));
+      });
+    }
   }
 
   @override
@@ -144,7 +157,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return [
         const SellerDashboardScreen(embedded: true),
         const MyListingsScreen(embedded: true),
-        ChatsScreen(uid: uid),
+        ChatsScreen(uid: uid, role: 'seller'),
         ProfileScreen(
           embedded: true,
           role: widget.role,
@@ -178,7 +191,7 @@ class _HomeScreenState extends State<HomeScreen> {
         loading: loading,
         error: error,
       ),
-      ChatsScreen(uid: uid),
+      ChatsScreen(uid: uid, role: 'buyer'),
       ProfileScreen(
         embedded: true,
         role: widget.role,

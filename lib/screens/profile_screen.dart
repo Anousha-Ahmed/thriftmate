@@ -11,7 +11,6 @@ import '../services/order_service.dart';
 import '../services/saved_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
-import '../utils/impact.dart';
 import '../utils/role_router.dart';
 import '../widgets/thrift_photo.dart';
 import 'login_screen.dart';
@@ -182,9 +181,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   final orders = orderSnap.data ?? const <ShopOrder>[];
                   final delivered =
                       orders.where((o) => o.status == 'delivered').length;
-                  final rehomed = sold.length + delivered;
-                  final impact =
-                      impactForItems(sold) + impactForPieces(delivered);
 
                   return StreamBuilder<Set<String>>(
                     stream: _saved,
@@ -213,7 +209,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                           if (_isSeller) ...[
                             const SizedBox(height: 16),
-                            _impact(rehomed: rehomed, impact: impact),
+                            _impact(),
                           ],
                           const SizedBox(height: 24),
                           _sectionTitle('Your closet'),
@@ -258,7 +254,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           alignment: Alignment.center,
           child: Text(
             initial,
-            style: GoogleFonts.plusJakartaSans(
+            style: GoogleFonts.fraunces(
               fontSize: 28,
               fontWeight: FontWeight.w600,
               color: AppColors.forest,
@@ -346,7 +342,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         children: [
           Text(
             value,
-            style: GoogleFonts.plusJakartaSans(
+            style: GoogleFonts.fraunces(
               fontSize: 24,
               fontWeight: FontWeight.w700,
               color: AppColors.ink,
@@ -365,7 +361,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _impact({required int rehomed, required ImpactEstimate impact}) {
+  Widget _impact() {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -392,98 +388,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 10),
           Text(
-            rehomed > 0
-                ? '$rehomed ${rehomed == 1 ? 'piece' : 'pieces'} rehomed'
-                : 'Your thrift story starts here',
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: rehomed > 0 ? 27 : 23,
+            'Keep clothing out of landfill',
+            style: GoogleFonts.fraunces(
+              fontSize: 23,
               fontWeight: FontWeight.w600,
               color: Colors.white,
               letterSpacing: -0.5,
             ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 4),
           Text(
-            rehomed > 0
-                ? 'Good for your wardrobe and the planet.'
-                : 'Sell or receive your first pre-loved piece and this count starts growing.',
+            'Every pre-loved piece you sell or receive keeps clothing out of landfill.',
             style: GoogleFonts.dmSans(
               fontSize: 12,
               height: 1.4,
-              color: Colors.white.withValues(alpha: 0.75),
-            ),
-          ),
-          if (rehomed > 0) ...[
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: _impactChip(
-                    Icons.water_drop_outlined,
-                    impact.waterLabel,
-                    'water saved',
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _impactChip(
-                    Icons.cloud_outlined,
-                    impact.co2Label,
-                    'CO2 avoided',
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'Estimates based on the average footprint of making a new garment.',
-              style: GoogleFonts.dmSans(
-                fontSize: 10.5,
-                height: 1.4,
-                color: Colors.white.withValues(alpha: 0.6),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _impactChip(IconData icon, String value, String label) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: AppColors.mustard),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '~$value',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
-                ),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.dmSans(
-                    fontSize: 11,
-                    color: Colors.white.withValues(alpha: 0.75),
-                  ),
-                ),
-              ],
+              color: Colors.white.withValues(alpha: 0.8),
             ),
           ),
         ],
@@ -580,7 +499,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
             Text(
-              formatPrice(item.price),
+              formatPrice(item.effectivePrice),
               style: GoogleFonts.dmSans(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,

@@ -329,7 +329,7 @@ class _SellerDashboardScreenState extends State<SellerDashboardScreen> {
             value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.plusJakartaSans(
+            style: GoogleFonts.fraunces(
               fontSize: 22,
               fontWeight: FontWeight.w700,
               color: AppColors.ink,
@@ -555,7 +555,7 @@ class _SellerDashboardScreenState extends State<SellerDashboardScreen> {
         ),
       ),
       subtitle: Text(
-        '${item.views} views · ${formatPrice(item.price)}',
+        '${item.views} views · ${formatPrice(item.effectivePrice)}',
         style: GoogleFonts.dmSans(fontSize: 11.5, color: AppColors.muted),
       ),
       trailing: Container(

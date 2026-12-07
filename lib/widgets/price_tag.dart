@@ -11,12 +11,16 @@ class PriceTag extends StatelessWidget {
   const PriceTag({
     super.key,
     required this.price,
+    this.originalPrice,
     this.caption = 'PRICE',
     this.angle = -0.06,
     this.small = false,
   });
 
   final String price;
+
+  /// Struck-through pre-sale price, shown when the item is on sale.
+  final String? originalPrice;
   final String? caption;
   final double angle;
   final bool small;
@@ -28,7 +32,7 @@ class PriceTag extends StatelessWidget {
       angle: angle,
       child: CustomPaint(
         painter: _DashedTicketPainter(
-          color: AppColors.forest.withValues(alpha: 0.45),
+          color: AppColors.forest.withValues(alpha: 0.5),
           radius: 10,
           dash: 4,
           gap: 3,
@@ -39,7 +43,7 @@ class PriceTag extends StatelessWidget {
             vertical: small ? 6 : 10,
           ),
           decoration: BoxDecoration(
-            color: const Color(0xFFE8F4EE),
+            color: const Color(0xFFF7E7DA),
             borderRadius: BorderRadius.circular(10),
           ),
           child: Column(
@@ -58,7 +62,7 @@ class PriceTag extends StatelessWidget {
                 ),
               Text(
                 price,
-                style: GoogleFonts.plusJakartaSans(
+                style: GoogleFonts.fraunces(
                   fontSize: fontSize,
                   fontWeight: FontWeight.w700,
                   height: 1.05,
@@ -66,6 +70,16 @@ class PriceTag extends StatelessWidget {
                   letterSpacing: -0.3,
                 ),
               ),
+              if (originalPrice != null)
+                Text(
+                  originalPrice!,
+                  style: GoogleFonts.dmSans(
+                    fontSize: small ? 9.5 : 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.forest.withValues(alpha: 0.55),
+                    decoration: TextDecoration.lineThrough,
+                  ),
+                ),
             ],
           ),
         ),

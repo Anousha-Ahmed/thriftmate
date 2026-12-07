@@ -76,8 +76,8 @@ List<Item> filterBrowseItems(
     if (filters.brands.isNotEmpty && !filters.brands.contains(i.brand)) {
       return false;
     }
-    if (filters.minPrice != null && i.price < filters.minPrice!) return false;
-    if (filters.maxPrice != null && i.price > filters.maxPrice!) return false;
+    if (filters.minPrice != null && i.effectivePrice < filters.minPrice!) return false;
+    if (filters.maxPrice != null && i.effectivePrice > filters.maxPrice!) return false;
     if (q.isEmpty) return true;
     return i.name.toLowerCase().contains(q) ||
         i.brand.toLowerCase().contains(q) ||
@@ -95,9 +95,9 @@ List<Item> filterBrowseItems(
         return bd.compareTo(ad);
       });
     case BrowseSort.priceLow:
-      result.sort((a, b) => a.price.compareTo(b.price));
+      result.sort((a, b) => a.effectivePrice.compareTo(b.effectivePrice));
     case BrowseSort.priceHigh:
-      result.sort((a, b) => b.price.compareTo(a.price));
+      result.sort((a, b) => b.effectivePrice.compareTo(a.effectivePrice));
   }
   return result;
 }
@@ -117,7 +117,7 @@ List<String> availableBrands(List<Item> items) {
 int priceCeiling(List<Item> items) {
   int highest = 0;
   for (final i in items) {
-    if (!i.isSold && i.price > highest) highest = i.price;
+    if (!i.isSold && i.effectivePrice > highest) highest = i.effectivePrice;
   }
   if (highest <= 0) return 5000;
   return ((highest + 499) ~/ 500) * 500;

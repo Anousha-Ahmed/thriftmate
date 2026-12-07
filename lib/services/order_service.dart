@@ -65,6 +65,9 @@ class OrderService {
       'buyer_name': o.buyerName,
       'items': items,
       'subtotal': formatPrice(o.subtotal),
+      'discount': o.discount > 0
+          ? '- ${formatPrice(o.discount)} (${o.promoCode ?? ''})'
+          : '',
       'delivery_fee': formatPrice(o.deliveryFee),
       'total': formatPrice(o.total),
       'payment': o.paymentLabel,
@@ -105,6 +108,8 @@ class OrderService {
     required List<Item> items,
     required ShippingAddress shipping,
     Map<String, int> priceOverrides = const {},
+    int discount = 0,
+    String? promoCode,
     String paymentMethod = 'cod',
     String paymentStatus = 'due',
     String? paymentIntentId,
@@ -116,11 +121,20 @@ class OrderService {
       bySeller.putIfAbsent(item.sellerId, () => <Item>[]).add(item);
     }
 
+    final cartSubtotal = items.fold<int>(
+      0,
+      (s, i) => s + (priceOverrides[i.id] ?? i.effectivePrice),
+    );
+    final int cartDiscount = discount.clamp(0, cartSubtotal);
+    final sellers = bySeller.entries.toList();
+    int discountAssigned = 0;
+
     final orderIds = <String>[];
     final placed = <ShopOrder>[];
     await _db.runTransaction((tx) async {
       orderIds.clear();
       placed.clear();
+      discountAssigned = 0;
 
       for (final item in items) {
         final snap = await tx.get(_db.collection('items').doc(item.id));
@@ -133,13 +147,29 @@ class OrderService {
         }
       }
 
-      for (final entry in bySeller.entries) {
+      for (var index = 0; index < sellers.length; index++) {
+        final entry = sellers[index];
         final sellerItems = entry.value;
         final first = sellerItems.first;
         final subtotal = sellerItems.fold<int>(
           0,
-          (s, i) => s + (priceOverrides[i.id] ?? i.price),
+          (s, i) => s + (priceOverrides[i.id] ?? i.effectivePrice),
         );
+        // The cart discount is split across sellers proportionally; the
+        // rounding remainder goes to the last seller so the sum always
+        // matches what the buyer paid.
+        final int groupDiscount;
+        if (cartDiscount == 0) {
+          groupDiscount = 0;
+        } else if (index == sellers.length - 1) {
+          groupDiscount = (cartDiscount - discountAssigned).clamp(0, subtotal);
+        } else {
+          groupDiscount =
+              (subtotal * cartDiscount / cartSubtotal).round().clamp(0, subtotal);
+        }
+        discountAssigned += groupDiscount;
+        final String? groupPromo = groupDiscount > 0 ? promoCode : null;
+
         final orderRef = _db.collection('orders').doc();
         final lines = sellerItems
             .map(
@@ -148,7 +178,7 @@ class OrderService {
                 name: i.name,
                 brand: i.brand,
                 size: i.size,
-                price: priceOverrides[i.id] ?? i.price,
+                price: priceOverrides[i.id] ?? i.effectivePrice,
               ),
             )
             .toList();
@@ -163,6 +193,8 @@ class OrderService {
           'lines': lines.map((l) => l.toMap()).toList(),
           'subtotal': subtotal,
           'deliveryFee': kDeliveryFee,
+          'discount': groupDiscount,
+          'promoCode': ?groupPromo,
           'status': 'pending',
           'shipping': shipping.toMap(),
           'paymentMethod': paymentMethod,
@@ -183,6 +215,8 @@ class OrderService {
             lines: lines,
             subtotal: subtotal,
             deliveryFee: kDeliveryFee,
+            discount: groupDiscount,
+            promoCode: groupPromo,
             status: 'pending',
             shipping: shipping,
             paymentMethod: paymentMethod,

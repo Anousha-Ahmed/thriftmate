@@ -57,6 +57,7 @@ class ItemService {
     required String size,
     required String condition,
     required int price,
+    int? salePrice,
     required String description,
     required List<String> images,
   }) async {
@@ -70,6 +71,7 @@ class ItemService {
       'size': size,
       'condition': condition,
       'price': price,
+      'salePrice': salePrice,
       'description': description.trim(),
       'images': images,
       'status': 'active',
@@ -86,6 +88,7 @@ class ItemService {
     required String size,
     required String condition,
     required int price,
+    int? salePrice,
     required String description,
     required List<String> images,
   }) async {
@@ -96,6 +99,7 @@ class ItemService {
       'size': size,
       'condition': condition,
       'price': price,
+      'salePrice': salePrice,
       'description': description.trim(),
       'images': images,
     });

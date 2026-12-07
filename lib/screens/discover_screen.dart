@@ -6,6 +6,7 @@ import '../services/cart_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/notification_bell.dart';
 import '../widgets/price_tag.dart';
+import '../widgets/promo_ticker.dart';
 import '../widgets/thrift_photo.dart';
 import '../utils/format.dart';
 import 'product_detail_screen.dart';
@@ -198,6 +199,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _header(context, items.length),
+          if (items.isNotEmpty) _newArrivals(widget.items),
           if (widget.loading)
             const Expanded(
               child: Center(child: CircularProgressIndicator()),
@@ -348,6 +350,67 @@ class _DiscoverScreenState extends State<DiscoverScreen>
             style: GoogleFonts.dmSans(
               fontSize: 12.5,
               color: AppColors.muted,
+            ),
+          ),
+          const PromoTicker(),
+        ],
+      ),
+    );
+  }
+
+  Widget _newArrivals(List<Item> allItems) {
+    final latest = allItems.where((i) => !i.isSold).toList();
+    if (latest.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Row(
+              children: [
+                Text(
+                  'New arrivals',
+                  style: GoogleFonts.fraunces(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.ink,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                const Spacer(),
+                GestureDetector(
+                  onTap: widget.onOpenBrowse,
+                  behavior: HitTestBehavior.opaque,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Text(
+                      'See all',
+                      style: GoogleFonts.dmSans(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.forest,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 148,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              physics: const BouncingScrollPhysics(),
+              itemCount: latest.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (context, index) => _ArrivalTile(
+                item: latest[index],
+                onTap: () => _openItem(latest[index]),
+              ),
             ),
           ),
         ],
@@ -755,7 +818,7 @@ class _SwipeCard extends StatelessWidget {
                         item.name,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.plusJakartaSans(
+                        style: GoogleFonts.fraunces(
                           fontSize: 28,
                           fontWeight: FontWeight.w600,
                           height: 1.1,
@@ -775,7 +838,12 @@ class _SwipeCard extends StatelessWidget {
                           ),
                           const Spacer(),
                           PriceTag(
-                            price: formatPrice(item.price),
+                            price: formatPrice(item.effectivePrice),
+                            originalPrice:
+                                item.onSale ? formatPrice(item.price) : null,
+                            caption: item.onSale
+                                ? 'SALE -${item.discountPercent}%'
+                                : 'PRICE',
                             small: true,
                           ),
                         ],
@@ -951,6 +1019,102 @@ class _FilterSheetState extends State<_FilterSheet> {
             fontWeight: FontWeight.w600,
             color: selected ? Colors.white : AppColors.ink,
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Compact card used by the horizontal "New arrivals" strip.
+class _ArrivalTile extends StatelessWidget {
+  const _ArrivalTile({required this.item, required this.onTap});
+
+  final Item item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: SizedBox(
+        width: 104,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 104,
+              height: 94,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: ThriftPhoto(bytes: item.coverBytes, radius: 14),
+                  ),
+                  if (item.onSale)
+                    Positioned(
+                      top: 6,
+                      left: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: AppColors.clay,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          'SALE -${item.discountPercent}%',
+                          style: GoogleFonts.dmSans(
+                            fontSize: 8,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.6,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              item.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.dmSans(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: AppColors.ink,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  formatPrice(item.effectivePrice),
+                  style: GoogleFonts.dmSans(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.forest,
+                  ),
+                ),
+                if (item.onSale) ...[
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      formatPrice(item.price),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.dmSans(
+                        fontSize: 9,
+                        color: AppColors.muted,
+                        decoration: TextDecoration.lineThrough,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
         ),
       ),
     );

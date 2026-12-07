@@ -206,7 +206,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      formatPrice(item.price),
+                      formatPrice(item.effectivePrice),
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 15,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
+import 'package:material_ui/material_ui.dart' as mui;
 
 import 'payment_service.dart';
 
@@ -13,7 +14,7 @@ Future<void> presentCardPayment(
       paymentSheetParameters: SetupPaymentSheetParameters(
         paymentIntentClientSecret: session.clientSecret,
         merchantDisplayName: 'ThriftMate',
-        style: ThemeMode.light,
+        style: mui.ThemeMode.light,
       ),
     );
     await Stripe.instance.presentPaymentSheet();

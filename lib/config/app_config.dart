@@ -16,4 +16,8 @@ class AppConfig {
   static bool get hasGoogleServerClientId =>
       googleServerClientId.isNotEmpty &&
       !googleServerClientId.startsWith('PASTE_');
+
+  /// Public web address used when a listing is shared outside the browser
+  /// build (e.g. WhatsApp on Android). Links look like `.../?item=<id>`.
+  static const String publicBaseUrl = 'https://thriftmate-f93cd.web.app';
 }

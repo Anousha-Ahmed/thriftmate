@@ -137,7 +137,7 @@ class _PayoutsScreenState extends State<PayoutsScreen> {
           const SizedBox(height: 8),
           Text(
             formatPrice(ready),
-            style: GoogleFonts.plusJakartaSans(
+            style: GoogleFonts.fraunces(
               fontSize: 30,
               fontWeight: FontWeight.w600,
               color: Colors.white,
@@ -173,7 +173,7 @@ class _PayoutsScreenState extends State<PayoutsScreen> {
         children: [
           Text(
             value,
-            style: GoogleFonts.plusJakartaSans(
+            style: GoogleFonts.fraunces(
               fontSize: 19,
               fontWeight: FontWeight.w600,
               color: AppColors.textDark,
